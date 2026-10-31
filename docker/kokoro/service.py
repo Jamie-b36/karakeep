@@ -7,7 +7,6 @@ import os
 import re
 import sys
 import threading
-import time
 import traceback
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,6 +32,12 @@ def voice_id(value):
     if name not in VOICES:
         raise ValueError("Invalid voice")
     return name
+
+
+def cache_voice_id(text, voice):
+    if "\n" in text or "\r" in text:
+        return f"{voice}:unwrapped-v1"
+    return f"{voice}:literal-v1" if "[" in text else voice
 
 
 def synthesize(pipeline, voice_file, text):
@@ -129,7 +134,8 @@ def main(prepare=False):
     # Old entries may omit names when espeak was silently unavailable.
     cache = SpeechCache(os.environ.get("KOKORO_CACHE_DIR", "/cache"), f"v3:{MODEL_HASH}:{MODEL_REVISION}")
     busy = threading.Lock()
-    last_foreground = float("-inf")
+    priority_lock = threading.Lock()
+    foreground_requests = 0
 
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
@@ -165,11 +171,11 @@ def main(prepare=False):
             self.reply(404, {"error": "Not found"})
 
         def do_POST(self):
-            nonlocal last_foreground
+            nonlocal foreground_requests
             self.close_connection = True
             if not self.authorized():
                 return self.reply(401, {"error": "Unauthorized"})
-            if self.path != "/synthesize":
+            if self.path not in ("/synthesize", "/cache/status"):
                 return self.reply(404, {"error": "Not found"})
             if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 return self.reply(400, {"error": "Expected JSON"})
@@ -178,31 +184,39 @@ def main(prepare=False):
                 if not 0 < size <= 48000:
                     return self.reply(413, {"error": "Invalid body length"})
                 data = json.loads(self.rfile.read(size))
-                text = data.get("text") if isinstance(data, dict) else None
+                selected_voice = voice_id(data.get("voice") if isinstance(data, dict) else None)
+                if self.path == "/cache/status":
+                    texts = data.get("texts")
+                    if not isinstance(texts, list) or not 0 < len(texts) <= 24 or any(
+                        not isinstance(t, str) or not t.strip() or len(t) > MAX_TEXT_LENGTH for t in texts
+                    ):
+                        return self.reply(400, {"error": "Invalid cache request"})
+                    return self.reply(200, {"cached": [cache.get(t, cache_voice_id(t, selected_voice)) is not None for t in texts]})
+                text = data.get("text")
                 # shortcut: cap sentence batches at 320 codepoints; benchmark the Pi before raising it.
                 if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_LENGTH:
                     return self.reply(400, {"error": "Invalid text or voice"})
-                selected_voice = voice_id(data.get("voice"))
             except (ValueError, OSError):
                 return self.reply(400, {"error": "Invalid request"})
-            # Only bracketed text can have legacy Markdown-preprocessed cache entries.
-            cache_voice = f"{selected_voice}:literal-v1" if "[" in text else selected_voice
-            # Legacy multiline cache entries contain per-line prosody resets.
-            if "\n" in text or "\r" in text:
-                cache_voice = f"{selected_voice}:unwrapped-v1"
+            cache_voice = cache_voice_id(text, selected_voice)
             background = self.headers.get("X-Speech-Priority") == "background"
-            if not background:
-                last_foreground = time.monotonic()
             cached = cache.get(text, cache_voice)
             if cached is not None:
                 return self.reply(200, trim_speech(cached, text), cache_hit=True)
-            if background and time.monotonic() - last_foreground < 30:
-                return self.reply(503, {"error": "Listening has priority"}, retry_after=30)
-            # Reserve 40s of the app's 70s request deadline for sentence synthesis.
-            acquired = busy.acquire(blocking=False) if background else busy.acquire(timeout=30)
-            if not acquired:
-                return self.reply(503, {"error": "Busy"})
+            with priority_lock:
+                if background:
+                    if foreground_requests:
+                        return self.reply(503, {"error": "Listening has priority"})
+                    acquired = busy.acquire(blocking=False)
+                else:
+                    foreground_requests += 1
+                    acquired = False
             try:
+                # Reserve 40s of the app's 70s request deadline for synthesis.
+                if not background:
+                    acquired = busy.acquire(timeout=30)
+                if not acquired:
+                    return self.reply(503, {"error": "Busy"})
                 cached = cache.get(text, cache_voice)
                 if cached is not None:
                     return self.reply(200, trim_speech(cached, text), cache_hit=True)
@@ -222,9 +236,11 @@ def main(prepare=False):
                 print(f"Speech generation failed: {type(error).__name__} at {os.path.basename(location.filename)}:{location.lineno}", file=sys.stderr, flush=True)
                 self.reply(502, {"error": "Local speech generation failed"})
             finally:
+                if acquired:
+                    busy.release()
                 if not background:
-                    last_foreground = time.monotonic()
-                busy.release()
+                    with priority_lock:
+                        foreground_requests -= 1
 
     # Docker deployments explicitly opt into their private interface; publish no ports.
     ThreadingHTTPServer((os.environ.get("KOKORO_BIND", "127.0.0.1"), 4320), Handler).serve_forever()

@@ -1,6 +1,11 @@
 import serverConfig from "@karakeep/shared/config";
 import type { SpeechWord, TimedSpeech } from "@karakeep/shared/types/speech";
-import { zTimedSpeech, validSpeechWords } from "@karakeep/shared/types/speech";
+import {
+  zTimedSpeech,
+  validSpeechWords,
+  KOKORO_SPEECH_MAX_CHARS,
+  SPEECH_CACHE_BATCH_SIZE,
+} from "@karakeep/shared/types/speech";
 
 import type { AlignedWord } from "./speech-offsets";
 import { mapAlignedWords } from "./speech-offsets";
@@ -284,6 +289,45 @@ async function getWorkerVoices(kokoro: boolean): Promise<SpeechVoice[]> {
     });
   }
   return voices;
+}
+
+export async function getCachedSpeechChunks(
+  texts: string[],
+  voice: string,
+  options: SpeechRequestOptions = {},
+): Promise<boolean[]> {
+  if (
+    !voice.startsWith("kokoro:") ||
+    voice.length > 300 ||
+    texts.length === 0 ||
+    texts.length > SPEECH_CACHE_BATCH_SIZE ||
+    texts.some(
+      (text) =>
+        !text.trim() || Array.from(text).length > KOKORO_SPEECH_MAX_CHARS,
+    )
+  )
+    throw new SpeechInvalidInputError("Invalid speech cache request.");
+  const response = await workerRequest(
+    "/cache/status",
+    { texts, voice },
+    "kokoro",
+    options,
+  );
+  const bytes = await readBodyCapped(response, 4096);
+  try {
+    const cached = JSON.parse(bytes.toString("utf8")).cached;
+    if (
+      !Array.isArray(cached) ||
+      cached.length !== texts.length ||
+      !cached.every((hit) => typeof hit === "boolean")
+    )
+      throw new Error("Invalid cache status");
+    return cached;
+  } catch {
+    throw new SpeechUpstreamError(
+      "Local speech worker returned invalid cache status.",
+    );
+  }
 }
 
 export async function synthesizeTimedSpeech(

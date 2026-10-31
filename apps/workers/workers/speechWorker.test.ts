@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => {
     owners: vi.fn(),
     createRunner: vi.fn(),
     errorLog: vi.fn(),
+    infoLog: vi.fn(),
+    cacheStatus: vi.fn(),
     scheduledRun: null as (() => Promise<void>) | null,
     html: vi.fn(),
     synthesize: vi.fn(),
@@ -43,10 +45,11 @@ vi.mock("@karakeep/db", () => ({
 }));
 vi.mock("@karakeep/shared/config", () => ({ default: mocks.config }));
 vi.mock("@karakeep/shared/logger", () => ({
-  default: { info: vi.fn(), error: mocks.errorLog, warn: vi.fn() },
+  default: { info: mocks.infoLog, error: mocks.errorLog, warn: vi.fn() },
 }));
 vi.mock("@karakeep/shared-server", () => ({
   enqueueSpeechPreparation: mocks.initial,
+  getCachedSpeechChunks: mocks.cacheStatus,
   SpeechPreparationQueue: { enqueue: mocks.enqueue },
   SpeechBusyError: mocks.SpeechBusyError,
   synthesizeTimedSpeech: mocks.synthesize,
@@ -69,7 +72,11 @@ vi.mock("@karakeep/shared/queueing", async (importOriginal) => ({
   getQueueClient: async () => ({ createRunner: mocks.createRunner }),
 }));
 
-import { speechContentVersion } from "@karakeep/shared/utils/speech";
+import {
+  chunkKokoroSpeech,
+  readableSpeechText,
+  speechContentVersion,
+} from "@karakeep/shared/utils/speech";
 import {
   prepareRecentSpeech,
   runSpeechPreparation,
@@ -100,6 +107,9 @@ beforeEach(() => {
     "<p>" + "Read this interesting article together. ".repeat(12) + "</p>",
   );
   mocks.synthesize.mockResolvedValue(undefined);
+  mocks.cacheStatus.mockImplementation(async (texts: string[]) =>
+    texts.map(() => true),
+  );
   mocks.select.offset.mockResolvedValue([
     { id: "newest", userId: "owner" },
     { id: "older", userId: "owner" },
@@ -185,6 +195,8 @@ describe("speech preparation", () => {
     );
     expect(filters[0]!.sql).toContain('"bookmarks"."userId" = ?');
     expect(filters[0]!.params).toContain("owner");
+    expect(filters[0]!.sql).toContain('"bookmarks"."archived" = ?');
+    expect(filters[0]!.params).toContain(0);
     expect(filters[1]!.params).toContain("second-owner");
   });
 
@@ -261,7 +273,7 @@ describe("speech preparation", () => {
   });
 
   it("generates only one Emma chunk per job and queues a versioned continuation", async () => {
-    const request = job();
+    const request = { ...job(), priority: -2000 };
     await runSpeechPreparation(request);
     expect(mocks.html).toHaveBeenCalledWith(expect.anything(), "owner");
     expect(mocks.synthesize).toHaveBeenCalledOnce();
@@ -275,7 +287,7 @@ describe("speech preparation", () => {
         start: text.length,
         contentVersion: expect.stringMatching(/^sha256:/),
       }),
-      expect.objectContaining({ groupId: "owner", priority: 50 }),
+      expect.objectContaining({ groupId: "owner", priority: -2000 }),
     );
   });
 
@@ -290,9 +302,83 @@ describe("speech preparation", () => {
     expect(mocks.enqueue).not.toHaveBeenCalled();
   });
 
+  it("repairs missing earlier batches instead of declaring the article ready", async () => {
+    mocks.html.mockResolvedValue(
+      "<p>First paragraph.</p><p>Last paragraph.</p>",
+    );
+    const text = readableSpeechText(
+      "<p>First paragraph.</p><p>Last paragraph.</p>",
+    );
+    const version = speechContentVersion(text);
+    const first = chunkKokoroSpeech("bookmark", text, 0, version)!;
+    mocks.cacheStatus.mockResolvedValueOnce([false, true]);
+    await runSpeechPreparation(job(first.range.end, version));
+    expect(mocks.enqueue).toHaveBeenCalledWith(
+      { bookmarkId: "bookmark", start: 0, contentVersion: version },
+      expect.anything(),
+    );
+    expect(mocks.infoLog).not.toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+  });
+
+  it("checks every batch of a long article before declaring it ready", async () => {
+    mocks.html.mockResolvedValue("<p>Paragraph.</p>".repeat(70));
+    const text = readableSpeechText("<p>Paragraph.</p>".repeat(70));
+    const version = speechContentVersion(text);
+    let last = chunkKokoroSpeech("bookmark", text, 0, version)!;
+    while (last.truncated)
+      last = chunkKokoroSpeech("bookmark", text, last.range.end, version)!;
+    await runSpeechPreparation(job(last.range.start, version));
+    expect(mocks.infoLog).not.toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+    for (const [continuation] of mocks.enqueue.mock.calls) {
+      expect(continuation.verify).toBe(true);
+      await runSpeechPreparation({ ...job(), data: continuation });
+    }
+    expect(mocks.synthesize).toHaveBeenCalledOnce();
+    expect(mocks.cacheStatus.mock.calls.map(([texts]) => texts.length)).toEqual(
+      [24, 24, 22],
+    );
+    expect(mocks.infoLog).toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+  });
+
+  it("retries instead of losing a repair job to its own idempotency key", async () => {
+    mocks.html.mockResolvedValue("<p>Short article.</p>");
+    mocks.cacheStatus.mockResolvedValueOnce([false]);
+    await expect(
+      runSpeechPreparation(job(0, speechContentVersion("Short article."))),
+    ).rejects.toThrow("Speech cache did not retain generated audio");
+    expect(mocks.enqueue).not.toHaveBeenCalled();
+    expect(mocks.infoLog).not.toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+  });
+
+  it("does not report readiness when cache verification is unavailable", async () => {
+    mocks.html.mockResolvedValue("<p>Short article.</p>");
+    mocks.cacheStatus.mockRejectedValueOnce(new mocks.SpeechBusyError(5));
+    await expect(runSpeechPreparation(job())).rejects.toMatchObject({
+      name: "QueueRetryAfterError",
+      delayMs: 5000,
+    });
+    expect(mocks.infoLog).not.toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+  });
+
   it("restarts preparation when the article changes", async () => {
     mocks.html.mockResolvedValue("<p>New text.</p>");
-    await runSpeechPreparation(job(300, speechContentVersion("old text")));
+    await runSpeechPreparation({
+      ...job(300, speechContentVersion("old text")),
+      data: {
+        ...job(300, speechContentVersion("old text")).data,
+        verify: true,
+      },
+    });
     expect(mocks.synthesize).toHaveBeenCalledWith(
       "New text.",
       "kokoro:bf_emma",
@@ -313,6 +399,7 @@ describe("speech preparation", () => {
     undefined,
     { id: "bookmark", inLibrary: false, link: {} },
     { id: "bookmark", inLibrary: true, link: null },
+    { id: "bookmark", inLibrary: true, archived: true, link: {} },
   ])("skips missing or unsaved articles", async (bookmark) => {
     mocks.find.mockResolvedValue(bookmark);
     await runSpeechPreparation(job());

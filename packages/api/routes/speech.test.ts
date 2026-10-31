@@ -123,7 +123,7 @@ function buildBookmarkApp(ctx: Context) {
 
 function speechVersionFor(text: string): string {
   return `sha256:${createHash("sha256")
-    .update("speech-sentences-v1")
+    .update("speech-sentences-v1:kokoro-v3")
     .update("\0")
     .update(text)
     .digest("hex")}`;

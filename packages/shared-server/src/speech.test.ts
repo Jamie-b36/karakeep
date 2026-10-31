@@ -20,6 +20,7 @@ vi.mock("@karakeep/shared/config", () => ({ default: config }));
 
 import {
   getSpeechVoices,
+  getCachedSpeechChunks,
   resolveSpeechEndpoint,
   SpeechBusyError,
   SpeechInvalidInputError,
@@ -90,6 +91,65 @@ function sendJson(res: http.ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
 }
+
+describe("getCachedSpeechChunks", () => {
+  it("authenticates bounded cache probes without synthesizing audio", async () => {
+    let value: unknown = { cached: [true, false] };
+    const stub = await startStub((_req, res) => sendJson(res, 200, value));
+    config.speech.kokoroUrl = `http://127.0.0.1:${stub.port}`;
+    config.speech.kokoroToken = "kokoro-private-token";
+    try {
+      expect(
+        await getCachedSpeechChunks(
+          ["Hello", "😀".repeat(320)],
+          "kokoro:bf_emma",
+        ),
+      ).toEqual([true, false]);
+      expect(stub.requests[0]).toMatchObject({
+        url: "/cache/status",
+        method: "POST",
+        authorization: "Bearer kokoro-private-token",
+      });
+      value = { cached: Array(24).fill(false) };
+      expect(
+        await getCachedSpeechChunks(
+          Array<string>(24).fill("\0".repeat(320)),
+          "kokoro:bf_emma",
+        ),
+      ).toHaveLength(24);
+      expect(
+        Buffer.byteLength(JSON.stringify(stub.requests[1]!.body)),
+      ).toBeLessThanOrEqual(48000);
+      for (const invalid of [
+        null,
+        {},
+        { cached: [true] },
+        { cached: [true, "false"] },
+        { cached: [true, false, true] },
+      ]) {
+        value = invalid;
+        await expect(
+          getCachedSpeechChunks(["Hello", "world"], "kokoro:bf_emma"),
+        ).rejects.toBeInstanceOf(SpeechUpstreamError);
+      }
+    } finally {
+      config.speech.kokoroUrl = undefined;
+      config.speech.kokoroToken = undefined;
+      await stub.close();
+    }
+  });
+
+  it.each([
+    { texts: [] },
+    { texts: Array<string>(25).fill("Hello") },
+    { texts: [" "] },
+    { texts: ["😀".repeat(321)] },
+  ])("rejects unbounded or invalid cache probes", async ({ texts }) => {
+    await expect(
+      getCachedSpeechChunks(texts, "kokoro:bf_emma"),
+    ).rejects.toBeInstanceOf(SpeechInvalidInputError);
+  });
+});
 
 describe("synthesizeTimedSpeech", () => {
   it("defers background jobs during worker restarts rather than exhausting retries", async () => {

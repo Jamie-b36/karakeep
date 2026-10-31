@@ -5,6 +5,7 @@ import { db } from "@karakeep/db";
 import { bookmarkLinks, bookmarks } from "@karakeep/db/schema";
 import {
   enqueueSpeechPreparation,
+  getCachedSpeechChunks,
   SpeechBusyError,
   SpeechPreparationQueue,
   synthesizeTimedSpeech,
@@ -19,6 +20,7 @@ import {
 } from "@karakeep/shared/queueing";
 import type { DequeuedJob } from "@karakeep/shared/queueing";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import { SPEECH_CACHE_BATCH_SIZE } from "@karakeep/shared/types/speech";
 import {
   chunkKokoroSpeech,
   PREPARED_SPEECH_VOICE,
@@ -57,6 +59,7 @@ export async function prepareRecentSpeech(): Promise<void> {
               eq(bookmarks.userId, owner.id),
               eq(bookmarks.type, BookmarkTypes.LINK),
               eq(bookmarks.inLibrary, true),
+              eq(bookmarks.archived, false),
               or(
                 ne(bookmarkLinks.htmlContent, ""),
                 isNotNull(bookmarkLinks.contentAssetId),
@@ -90,7 +93,7 @@ export async function prepareRecentSpeech(): Promise<void> {
       }
     }
     logger.info(
-      `[speech] Queued ${prepared} recent saved articles for Emma preparation`,
+      `[speech] Queued ${prepared} main-library articles for complete Emma preparation`,
     );
   } finally {
     preparingRecentSpeech = false;
@@ -119,7 +122,7 @@ export async function runSpeechPreparation(
     where: eq(bookmarks.id, job.data.bookmarkId),
     with: { link: true },
   });
-  if (!bookmark?.inLibrary || !bookmark.link) return;
+  if (!bookmark?.inLibrary || bookmark.archived || !bookmark.link) return;
   const html = await Bookmark.getBookmarkHtmlContent(
     bookmark.link,
     bookmark.userId,
@@ -134,11 +137,25 @@ export async function runSpeechPreparation(
       : job.data.start;
   const chunk = chunkKokoroSpeech(bookmark.id, text, start, version);
   if (!chunk?.content) return;
+  let next: PreparationStep | null;
   try {
-    await synthesizeTimedSpeech(chunk.content, PREPARED_SPEECH_VOICE, {
-      background: true,
-      signal: job.abortSignal,
-    });
+    const verifying = job.data.verify && job.data.contentVersion === version;
+    if (!verifying) {
+      await synthesizeTimedSpeech(chunk.content, PREPARED_SPEECH_VOICE, {
+        background: true,
+        signal: job.abortSignal,
+      });
+    }
+    next =
+      !verifying && chunk.truncated
+        ? { start: chunk.range.end }
+        : await verifySpeechBatch(
+            bookmark.id,
+            text,
+            version,
+            verifying ? start : 0,
+            job.abortSignal,
+          );
   } catch (error) {
     if (error instanceof SpeechBusyError) {
       throw new QueueRetryAfterError(
@@ -149,22 +166,61 @@ export async function runSpeechPreparation(
     throw error;
   }
   job.abortSignal.throwIfAborted();
-  if (chunk.truncated) {
+  if (next !== null) {
+    if (
+      !next.verify &&
+      !job.data.verify &&
+      next.start === start &&
+      job.data.contentVersion === version
+    )
+      throw new Error("Speech cache did not retain generated audio");
     await SpeechPreparationQueue.enqueue(
       {
         bookmarkId: bookmark.id,
-        start: chunk.range.end,
+        ...next,
         contentVersion: version,
       },
       {
         priority: job.priority,
         groupId: bookmark.userId,
-        idempotencyKey: `speech:${bookmark.id}:${version}:${chunk.range.end}`,
+        idempotencyKey: `speech:${bookmark.id}:${version}:${next.verify ? "verify:" : ""}${next.start}`,
       },
     );
   } else {
     logger.info(`[speech] Article ${bookmark.id} fully prepared with Emma`);
   }
+}
+
+interface PreparationStep {
+  start: number;
+  verify?: true;
+}
+
+async function verifySpeechBatch(
+  bookmarkId: string,
+  text: string,
+  version: string,
+  start: number,
+  signal: AbortSignal,
+): Promise<PreparationStep | null> {
+  const batch = [];
+  for (let i = 0; i < SPEECH_CACHE_BATCH_SIZE; i++) {
+    const chunk = chunkKokoroSpeech(bookmarkId, text, start, version);
+    if (!chunk?.content) break;
+    batch.push(chunk);
+    start = chunk.range.end;
+    if (!chunk.truncated) break;
+  }
+  if (!batch.length) return null;
+  const cached = await getCachedSpeechChunks(
+    batch.map((c) => c.content),
+    PREPARED_SPEECH_VOICE,
+    { background: true, signal },
+  );
+  const missing = cached.findIndex((hit) => !hit);
+  if (missing >= 0) return { start: batch[missing]!.range.start };
+  // Keep verification durable and bounded by the same 90-second job deadline.
+  return batch[batch.length - 1]!.truncated ? { start, verify: true } : null;
 }
 
 export class SpeechWorker {

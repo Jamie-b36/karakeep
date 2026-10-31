@@ -1,10 +1,12 @@
 # Persistent Emma article preparation
 
-On a configured Kokoro server, the speech worker queues **each user's ten most recently saved readable link articles** at startup and every 30 minutes. Reconciliation reuses cached chunks and revisits failed or evicted continuations; passes do not overlap within a worker process. It pages past empty/image-only content. Unsaved RSS items are excluded. Successful crawls, manual re-saves and promotion into the library enqueue future preparation.
+On a configured Kokoro server, the speech worker queues **the first ten readable link articles in each user's main library** (saved, unarchived, newest first, then ID descending) at startup and every 30 minutes. Reconciliation reuses cached chunks and revisits failed or evicted continuations; passes do not overlap within a worker process. It pages past empty/image-only content. Unsaved RSS items are excluded. Successful crawls, manual re-saves and promotion into the library enqueue future preparation.
 
 Preparation uses **kokoro:bf_emma** only. Other voices still work on demand. Select Kokoro Emma in Listen to use the prepared audio; existing browser voice preferences are not overwritten.
 
-Each durable queue job prepares one canonical article batch (up to 320 Unicode codepoints), then enqueues a versioned continuation. Foreground listeners take priority; busy background work is deferred without exhausting its retries. Other failures still have bounded retries and are revisited by reconciliation. Failure logs include bookmark ID, offset, content version and retries remaining, never article text. Stop/restart does not discard completed cached audio.
+The target is **complete audio for all ten articles**, not ten batches or ten queued jobs. Each durable queue job prepares one canonical article batch (up to 320 Unicode codepoints), then enqueues a versioned continuation. Priorities use the article's saved timestamp and persist across continuations, so newer articles finish ahead of older ones instead of round-robin batching. Articles saved in the same timestamp tick share priority. After the last batch, the worker checks every canonical batch against the persistent cache, in authenticated batches of at most 24; verification continuations are durable too, keeping long articles within the 90-second job deadline. Any missing earlier audio is repaired before logging completion. Queued or partially cached articles are not ready.
+
+Actual foreground synthesis requests take priority; cache hits and completed playback requests no longer impose a 30-second background cooldown. Busy background work is deferred without exhausting its retries. Other failures still have bounded retries and are revisited by reconciliation. Failure logs include bookmark ID, offset, content version and retries remaining, never article text. Stop/restart does not discard completed cached audio.
 
 ## Sentence batches
 
@@ -12,11 +14,11 @@ Preparation and playback use the same deterministic shared chunker. It groups co
 
 A sentence larger than the hard ceiling falls back to substantial clause boundaries, then whitespace, then a Unicode-codepoint-safe cut for an overlong token. Such forced mid-sentence splits remain possible. The native pipeline retains its 510-phoneme segmentation limit, but oversized/truncated phoneme results now fail explicitly rather than silently dropping text.
 
-The content-version hash includes `speech-sentences-v1`. Old playback continuations receive restart/409, and old preparation jobs restart at zero. Changed batch texts need new cached audio; there is no cache purge or database migration.
+The content-version hash includes `speech-sentences-v1` and `SPEECH_CACHE_VERSION` (`kokoro-v3`). Bump that constant with the backend cache namespace so continuations cannot skip audio lost during a model/cache migration. Old playback continuations receive restart/409, and old preparation jobs restart at zero. Changed batch texts need new cached audio; there is no cache purge or database migration.
 
 Foreground lock acquisition is capped at 30 seconds, reserving 40 seconds of the application's 70-second request deadline for synthesis. The initial isolated Pi check measured a 320-codepoint technical sample at 25.3 seconds and peak cgroup memory at 1.76 GB under the existing 2.5-GiB/3-CPU limits; this exposed the old 45-second lock wait as too long for the larger batches. A busy lock returns retryable 503 instead of consuming the synthesis budget.
 
-**Rollout:** deploy the updated Kokoro service before the application/worker image, because the old service rejects requests above 160 characters. The 240/320 envelope is provisional: run Pi latency/RSS and listening checks before deployment. A local Mac ONNX/Emma check with 3 inference threads measured 160/240/320-character requests at about 2.0/3.0/3.9 seconds with process peak RSS about 1.69/2.00/2.36 GB. These are sequential single-process measurements, not Pi/container guarantees or a listening comparison; the 320-character case is close enough to the 2.5-GiB limit to require that deployment gate.
+**Rollout:** deploy the updated Kokoro service before the application/worker image: the worker now requires authenticated `POST /cache/status`, and older sentence-batching services reject requests above 160 characters. The 240/320 envelope is provisional: run Pi latency/RSS and listening checks before deployment. A local Mac ONNX/Emma check with 3 inference threads measured 160/240/320-character requests at about 2.0/3.0/3.9 seconds with process peak RSS about 1.69/2.00/2.36 GB. These are sequential single-process measurements, not Pi/container guarantees or a listening comparison; the 320-character case is close enough to the 2.5-GiB limit to require that deployment gate.
 
 ## Cache
 
@@ -28,7 +30,7 @@ Foreground lock acquisition is capped at 30 seconds, reserving 40 seconds of the
 - Storage is bounded to 2 GiB, evicting least-recently-used chunks. Older evicted audio is regenerated on demand.
 - Playback retains the normal owner/session/CSRF checks before contacting the worker. Cached audio is not exposed by a public file server.
 
-The Pi cannot generate an entire library instantly. The initial ten-article backfill runs in the background; cached chunks are fast, but uncached chunks can still buffer. A new content/model/alignment version requires new audio. Article jumps can create different chunk boundaries and therefore cache misses.
+The Pi cannot generate an entire library instantly. The initial ten-article backfill runs in the background; a newly saved article is not instantly ready. Cached chunks are fast, but playback before the whole-article warmup finishes can still buffer. Completion verifies current cache contents, not permanent retention: eviction and content changes can make an article cold again. A new content/model/alignment version requires new audio. Article jumps can create different chunk boundaries and therefore cache misses.
 
 ## Regression checks
 

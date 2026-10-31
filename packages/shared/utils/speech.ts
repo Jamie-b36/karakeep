@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 
+import { KOKORO_SPEECH_MAX_CHARS, SPEECH_CACHE_VERSION } from "../types/speech";
+
+export { KOKORO_SPEECH_MAX_CHARS } from "../types/speech";
+
 import { htmlToSpeechText } from "./htmlUtils";
 import { encodeReadableContentCursor } from "./readableContent";
 
 export const PREPARED_SPEECH_VOICE = "kokoro:bf_emma";
-// shortcut: provisional envelope; tune only after Pi latency/RSS and listening checks.
-export const KOKORO_SPEECH_MAX_CHARS = 320;
 const TARGET_CHARS = 240;
 const MIN_CHARS = 160;
 const sentenceSegmenter = new Intl.Segmenter("en", { granularity: "sentence" });
@@ -17,7 +19,7 @@ export function readableSpeechText(html: string): string {
 }
 
 export function speechContentVersion(text: string): string {
-  return `sha256:${createHash("sha256").update("speech-sentences-v1").update("\0").update(text).digest("hex")}`;
+  return `sha256:${createHash("sha256").update(`speech-sentences-v1:${SPEECH_CACHE_VERSION}`).update("\0").update(text).digest("hex")}`;
 }
 
 function speechSentences(paragraph: string): string[] {

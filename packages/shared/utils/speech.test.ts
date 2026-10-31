@@ -140,6 +140,8 @@ describe("canonical speech chunks", () => {
     );
     const legacy = `sha256:${createHash("sha256").update("text").update("\0").update(first).digest("hex")}`;
     expect(speechContentVersion(first)).not.toBe(legacy);
+    const previousCache = `sha256:${createHash("sha256").update("speech-sentences-v1").update("\0").update(first).digest("hex")}`;
+    expect(speechContentVersion(first)).not.toBe(previousCache);
   });
 
   it.each([-1, 100, 0.5, Number.NaN])(

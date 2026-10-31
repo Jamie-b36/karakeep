@@ -222,14 +222,14 @@ class SynthesisTests(unittest.TestCase):
             lock = lock_class.return_value
             lock.acquire.return_value = True
 
-            def request(text, background=False):
+            def request(text, background=False, path="/synthesize", authorized=True):
                 handler = handler_class.__new__(handler_class)
-                body = json.dumps({"text": text, "voice": "kokoro:bf_emma"}).encode()
-                handler.headers = {"Authorization": "Bearer " + "x" * 32,
+                body = json.dumps({"texts" if path == "/cache/status" else "text": text, "voice": "kokoro:bf_emma"}).encode()
+                handler.headers = {"Authorization": "Bearer " + ("x" * 32 if authorized else "invalid"),
                                    "Content-Type": "application/json", "Content-Length": str(len(body))}
                 if background:
                     handler.headers["X-Speech-Priority"] = "background"
-                handler.path = "/synthesize"
+                handler.path = path
                 handler.rfile = io.BytesIO(body)
                 replies = []
                 handler.reply = lambda status, value, **kwargs: replies.append((status, value, kwargs))
@@ -249,9 +249,28 @@ class SynthesisTests(unittest.TestCase):
             request("Hi\nthere")
             self.assertEqual(cache.get.call_args.args, ("Hi\nthere", "bf_emma:unwrapped-v1"))
 
+            cache.get.side_effect = [raw, None]
+            self.assertEqual(request(["Hi\nthere", "[Hi]"], path="/cache/status")[:2], (200, {"cached": [True, False]}))
+            self.assertEqual(cache.get.call_args_list[-2].args, ("Hi\nthere", "bf_emma:unwrapped-v1"))
+            self.assertEqual(cache.get.call_args.args, ("[Hi]", "bf_emma:literal-v1"))
+            generate.assert_not_called()
+            cache.get.side_effect = None
+            for invalid in ([], [" ", "Hi"], [None], ["a" * (MAX_TEXT_LENGTH + 1)], ["Hi"] * 25):
+                self.assertEqual(request(invalid, path="/cache/status")[0], 400)
+            self.assertEqual(request(["Hi"], path="/cache/status", authorized=False)[0], 401)
+
             cache.get.return_value = None
-            self.assertEqual(request("Hi", background=True)[0], 503)
+            # Cache hits and completed foreground requests must not impose a cooldown.
+            self.assertEqual(request("Hi", background=True)[0], 200)
+            lock.acquire.assert_called_with(blocking=False)
+            generate.reset_mock()
+            def foreground_acquire(**kwargs):
+                if "timeout" in kwargs:
+                    self.assertEqual(request("Hi", background=True)[0], 503)
+                return True
+            lock.acquire.side_effect = foreground_acquire
             status, value, headers = request("Hi [link](target)")
+            lock.acquire.side_effect = None
             self.assertEqual((status, headers["cache_hit"]), (200, False))
             lock.acquire.assert_called_with(timeout=30)
             self.assertEqual(cache.put.call_args.args, ("Hi [link](target)", "bf_emma:literal-v1", raw))
@@ -268,6 +287,8 @@ class SynthesisTests(unittest.TestCase):
             self.assertEqual(request("Hi")[0], 503)
             lock.acquire.assert_called_with(timeout=30)
             generate.assert_called_once()
+            lock.acquire.return_value = True
+            self.assertEqual(request("Hi", background=True)[0], 200)
 
     def test_silent_audio_is_not_trimmed_to_an_empty_wav(self):
         def pipeline(_text, **_kwargs):

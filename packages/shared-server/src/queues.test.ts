@@ -1,20 +1,30 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const config = vi.hoisted(() => ({
-  speech: { kokoroUrl: "", kokoroToken: "" },
+const mocks = vi.hoisted(() => ({
+  find: vi.fn(),
+  config: { speech: { kokoroUrl: "", kokoroToken: "" } },
 }));
-vi.mock("@karakeep/shared/config", () => ({ default: config }));
+vi.mock("@karakeep/shared/config", () => ({ default: mocks.config }));
+vi.mock("@karakeep/db", () => ({
+  db: { query: { bookmarks: { findFirst: mocks.find } } },
+}));
 
-import {
-  enqueueSpeechPreparation,
-  QueuePriority,
-  SpeechPreparationQueue,
-} from "./queues";
+import { enqueueSpeechPreparation, SpeechPreparationQueue } from "./queues";
 
+beforeEach(() => {
+  mocks.find.mockResolvedValue({
+    createdAt: new Date(2000),
+    userId: "owner",
+    type: "link",
+    inLibrary: true,
+    archived: false,
+  });
+});
 afterEach(() => {
   vi.restoreAllMocks();
-  config.speech.kokoroUrl = "";
-  config.speech.kokoroToken = "";
+  mocks.find.mockReset();
+  mocks.config.speech.kokoroUrl = "";
+  mocks.config.speech.kokoroToken = "";
 });
 
 describe("enqueueSpeechPreparation", () => {
@@ -24,9 +34,9 @@ describe("enqueueSpeechPreparation", () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
-  it("deduplicates the initial article job at low priority", async () => {
-    config.speech.kokoroUrl = "http://kokoro:4320";
-    config.speech.kokoroToken = "configured";
+  it("deduplicates whole-article starts with newest-first priority", async () => {
+    mocks.config.speech.kokoroUrl = "http://kokoro:4320";
+    mocks.config.speech.kokoroToken = "configured";
     const enqueue = vi
       .spyOn(SpeechPreparationQueue, "enqueue")
       .mockResolvedValue("job");
@@ -34,10 +44,37 @@ describe("enqueueSpeechPreparation", () => {
     expect(enqueue).toHaveBeenCalledWith(
       { bookmarkId: "bookmark", start: 0 },
       {
-        priority: QueuePriority.Low,
+        priority: -2000,
         groupId: "owner",
-        idempotencyKey: "speech:bookmark:initial",
+        idempotencyKey: "speech:kokoro-v3:bookmark:initial",
       },
     );
+    mocks.find.mockResolvedValueOnce({
+      createdAt: new Date(3000),
+      userId: "owner",
+      type: "link",
+      inLibrary: true,
+      archived: false,
+    });
+    await enqueueSpeechPreparation("newer");
+    expect(enqueue.mock.calls[1]![1]!.priority).toBeLessThan(
+      enqueue.mock.calls[0]![1]!.priority!,
+    );
+  });
+
+  it.each([
+    undefined,
+    { inLibrary: false },
+    { inLibrary: true, archived: true },
+    { inLibrary: true, type: "text" },
+  ])("skips articles outside the main library: %s", async (bookmark) => {
+    mocks.config.speech.kokoroUrl = "http://kokoro:4320";
+    mocks.config.speech.kokoroToken = "configured";
+    mocks.find.mockResolvedValue(bookmark);
+    const enqueue = vi
+      .spyOn(SpeechPreparationQueue, "enqueue")
+      .mockResolvedValue("job");
+    await enqueueSpeechPreparation("bookmark");
+    expect(enqueue).not.toHaveBeenCalled();
   });
 });

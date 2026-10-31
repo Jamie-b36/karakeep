@@ -1,4 +1,8 @@
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+
+import { db } from "@karakeep/db";
+import { bookmarks } from "@karakeep/db/schema";
 
 import serverConfig from "@karakeep/shared/config";
 
@@ -9,7 +13,9 @@ import {
   QueueClient,
   QueueOptions,
 } from "@karakeep/shared/queueing";
+import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
 import { zRuleEngineEventSchema } from "@karakeep/shared/types/rules";
+import { SPEECH_CACHE_VERSION } from "@karakeep/shared/types/speech";
 
 import { loadAllPlugins } from "./plugins";
 
@@ -122,6 +128,7 @@ export const zSpeechPreparationRequestSchema = z.object({
   bookmarkId: z.string(),
   start: z.number().int().nonnegative(),
   contentVersion: z.string().optional(),
+  verify: z.boolean().optional(),
 });
 export type ZSpeechPreparationRequest = z.infer<
   typeof zSpeechPreparationRequestSchema
@@ -139,12 +146,30 @@ export async function enqueueSpeechPreparation(
 ) {
   if (!serverConfig.speech.kokoroUrl || !serverConfig.speech.kokoroToken)
     return;
+  const bookmark = await db.query.bookmarks.findFirst({
+    where: eq(bookmarks.id, bookmarkId),
+    columns: {
+      createdAt: true,
+      userId: true,
+      type: true,
+      inLibrary: true,
+      archived: true,
+    },
+  });
+  if (
+    !bookmark?.inLibrary ||
+    bookmark.archived ||
+    bookmark.type !== BookmarkTypes.LINK
+  )
+    return;
   await SpeechPreparationQueue.enqueue(
     { bookmarkId, start: 0 },
     {
-      priority: QueuePriority.Low,
       ...opts,
-      idempotencyKey: `speech:${bookmarkId}:initial`,
+      // Continuations keep this priority, completing newer articles before older ones.
+      priority: -bookmark.createdAt.getTime(),
+      groupId: bookmark.userId,
+      idempotencyKey: `speech:${SPEECH_CACHE_VERSION}:${bookmarkId}:initial`,
     },
   );
 }
