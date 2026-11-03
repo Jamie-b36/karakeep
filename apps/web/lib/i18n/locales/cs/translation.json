@@ -29,6 +29,8 @@
     "archive": "Archivovat",
     "home": "Domů",
     "rss": "Odběry",
+    "daily_reading": "Dnešní čtení",
+    "audio": "Zvuk",
     "title": "Název",
     "description": "Popis",
     "summary": "Shrnutí",
@@ -1183,6 +1185,17 @@
     "no_feed_articles": {
       "title": "Zatím žádné články z vašich odběrů",
       "description": "Nové články z vašich odběrů se zde zobrazí, jakmile budou staženy."
+    },
+    "daily_reading_tooltip": {
+      "description": "Zde se zobrazují články se štítkem „Dnešní čtení“ (přidává je váš denní skript)."
+    },
+    "no_daily_reading": {
+      "title": "Zatím žádné články dnešního čtení",
+      "description": "Články dnešního čtení se zobrazí zde, jakmile je váš skript oštítkuje."
+    },
+    "no_audio": {
+      "title": "Zatím žádný zvuk",
+      "description": "Zvuk se automaticky vytváří pro vaše nedávné články dnešního čtení, RSS a hlavní knihovny. Připravené články se zobrazí zde."
     }
   },
   "cleanups": {
@@ -1285,5 +1298,13 @@
     "deselect_all": "Odznačit vše",
     "show_help": "Zobrazit klávesové zkratky",
     "focus_search_alt": "Zaměřit vyhledávání"
+  },
+  "audio": {
+    "ready": "Zvuk je připraven",
+    "preparing": "Zvuk se připravuje",
+    "content_changed": "Obsah se změnil — zvuk se aktualizuje",
+    "unavailable": "Není text k přečtení nahlas",
+    "progress": "připraveno {{ percent }} %",
+    "verified": "ověřeno {{ date }}"
   }
 }

@@ -829,6 +829,8 @@
     "attachments": "Priponke",
     "home": "Dom",
     "rss": "Viri",
+    "daily_reading": "Dnevno branje",
+    "audio": "Zvok",
     "something_went_wrong": "Nekaj je šlo narobe",
     "screenshot": "Posnetek zaslona",
     "roles": {
@@ -1180,6 +1182,17 @@
     "no_feed_articles": {
       "title": "Še ni člankov iz vaših virov",
       "description": "Novi članki iz vaših naročnin se bodo tukaj prikazali, ko bodo pridobljeni."
+    },
+    "daily_reading_tooltip": {
+      "description": "Tukaj so prikazani članki z oznako „Dnevno branje“ (dodala jih je vaša dnevna skripta)."
+    },
+    "no_daily_reading": {
+      "title": "Še ni člankov dnevnega branja",
+      "description": "Članki se prikažejo tukaj, ko jih vaša skripta označi."
+    },
+    "no_audio": {
+      "title": "Še ni zvoka",
+      "description": "Zvok se samodejno ustvari za najnovejše članke vašega dnevnega branja, RSS-ja in glavne knjižnice. Pripravljeni članki se prikažejo tukaj."
     }
   },
   "bookmark_editor": {
@@ -1285,5 +1298,13 @@
     "deselect_all": "Počisti vso izbiro",
     "show_help": "Prikaži bližnjice na tipkovnici",
     "focus_search_alt": "Fokus na iskanje"
+  },
+  "audio": {
+    "ready": "Zvok je pripravljen",
+    "preparing": "Pripravljanje zvoka",
+    "content_changed": "Vsebina je spremenjena — zvok se bo posodobil",
+    "unavailable": "Ni besedila za glasno branje",
+    "progress": "pripravljeno {{ percent }} %",
+    "verified": "preverjeno {{ date }}"
   }
 }

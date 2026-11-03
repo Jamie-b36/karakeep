@@ -898,6 +898,8 @@
     "video": "Video",
     "home": "Hjem",
     "rss": "Feeds",
+    "daily_reading": "Dagens læsning",
+    "audio": "Lyd",
     "bookmark_types": {
       "link": "Link",
       "text": "Tekst",
@@ -1166,6 +1168,17 @@
     "no_feed_articles": {
       "title": "Ingen artikler fra dine feeds endnu",
       "description": "Nye artikler fra dine abonnementer vises her, når de er hentet."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artikler tagget „Dagens læsning“ (tilføjet af dit daglige script) vises her."
+    },
+    "no_daily_reading": {
+      "title": "Endnu ingen artikler fra dagens læsning",
+      "description": "Dagens læsningsartikler vises her, når dit script har tagget dem."
+    },
+    "no_audio": {
+      "title": "Endnu ingen lyd",
+      "description": "Lyd genereres automatisk til dine nyeste artikler fra dagens læsning, RSS og hovedbiblioteket. Forberedte artikler vises her."
     }
   },
   "bookmark_editor": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Fravælg alle",
     "show_help": "Vis tastaturgenveje",
     "focus_search_alt": "Fokusér på søgning"
+  },
+  "audio": {
+    "ready": "Lyd klar",
+    "preparing": "Forbereder lyd",
+    "content_changed": "Indhold ændret — lyden opdateres",
+    "unavailable": "Ingen tekst at læse op",
+    "progress": "{{ percent }}% forberedt",
+    "verified": "verificeret {{ date }}"
   }
 }

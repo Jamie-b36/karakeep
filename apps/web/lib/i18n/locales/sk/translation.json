@@ -25,6 +25,8 @@
     "video": "Video",
     "home": "Domov",
     "rss": "Odbery",
+    "daily_reading": "Denné čítanie",
+    "audio": "Zvuk",
     "bookmark_types": {
       "title": "Typ záložky",
       "link": "Odkaz",
@@ -1180,6 +1182,17 @@
     "no_feed_articles": {
       "title": "Zatiaľ žiadne články z vašich odberov",
       "description": "Nové články z vašich odberov sa tu zobrazia, keď budú stiahnuté."
+    },
+    "daily_reading_tooltip": {
+      "description": "Články so štítkom „Denné čítanie“ (pridáva ich váš denný skript) sa zobrazujú tu."
+    },
+    "no_daily_reading": {
+      "title": "Zatiaľ žiadne články denného čítania",
+      "description": "Články denného čítania sa zobrazia potom, čo ich váš skript oštítkuje."
+    },
+    "no_audio": {
+      "title": "Zatiaľ žiadny zvuk",
+      "description": "Zvuk sa automaticky pripravuje pre vaše nedávne články denného čítania, RSS a hlavnej knižnice. Pripravené články sa zobrazia tu."
     }
   },
   "bookmark_editor": {
@@ -1285,5 +1298,13 @@
     "deselect_all": "Zrušiť výber všetkého",
     "show_help": "Zobraziť klávesové skratky",
     "focus_search_alt": "Zamerať vyhľadávanie"
+  },
+  "audio": {
+    "ready": "Zvuk je pripravený",
+    "preparing": "Zvuk sa pripravuje",
+    "content_changed": "Obsah sa zmenil — zvuk sa aktualizuje",
+    "unavailable": "Chýba text na prečítanie nahlas",
+    "progress": "pripravené {{ percent }} %",
+    "verified": "overené {{ date }}"
   }
 }

@@ -183,6 +183,8 @@
     "archive": "Arhiva",
     "home": "Početna",
     "rss": "Feedovi",
+    "daily_reading": "Dnevno čitanje",
+    "audio": "Zvuk",
     "tags": "Oznake",
     "type": "Upiši",
     "size": "Veličina",
@@ -1173,6 +1175,17 @@
     "no_feed_articles": {
       "title": "Još nema članaka iz vaših feedova",
       "description": "Novi članci iz vaših pretplata pojaviti će se ovdje kada se dohvate."
+    },
+    "daily_reading_tooltip": {
+      "description": "Ovdje se prikazuju članci s oznakom „Dnevno čitanje“ (dodaje ih vaša dnevna skripta)."
+    },
+    "no_daily_reading": {
+      "title": "Još nema članaka dnevnog čitanja",
+      "description": "Članci dnevnog čitanja prikazat će se ovdje nakon što ih vaša skripta označi."
+    },
+    "no_audio": {
+      "title": "Još nema zvuka",
+      "description": "Zvuk se automatski generira za najnovije članke dnevnog čitanja, RSS-a i glavne knjižnice. Pripremljeni članci prikazat će se ovdje."
     }
   },
   "bookmark_editor": {
@@ -1278,5 +1291,13 @@
     "deselect_all": "Poništi odabir",
     "show_help": "Prikaži prečice na tipkovnici",
     "focus_search_alt": "Fokusiraj pretraživanje"
+  },
+  "audio": {
+    "ready": "Zvuk je spreman",
+    "preparing": "Priprema zvuka",
+    "content_changed": "Sadržaj je promijenjen — zvuk će se ažurirati",
+    "unavailable": "Nema teksta za čitanje naglas",
+    "progress": "pripremljeno {{ percent }} %",
+    "verified": "provjereno {{ date }}"
   }
 }

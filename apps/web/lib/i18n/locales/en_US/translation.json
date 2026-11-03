@@ -44,7 +44,9 @@
     "storage": "Storage",
     "default": "Default",
     "id": "ID",
-    "last_used": "Last Used"
+    "last_used": "Last Used",
+    "daily_reading": "Daily Reading",
+    "audio": "Audio"
   },
   "layouts": {
     "masonry": "Masonry",
@@ -1169,6 +1171,17 @@
     "no_feed_articles": {
       "title": "No articles from your feeds yet",
       "description": "New articles from your subscriptions will appear here when they are fetched."
+    },
+    "daily_reading_tooltip": {
+      "description": "Articles tagged “daily reading” (added by your daily script) appear here."
+    },
+    "no_daily_reading": {
+      "title": "No daily reading articles yet",
+      "description": "Your daily reading articles will appear here once your script tags them."
+    },
+    "no_audio": {
+      "title": "No audio yet",
+      "description": "Audio is generated for your recent daily reading, RSS and main library articles. Prepared articles will show up here."
     }
   },
   "cleanups": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Deselect all",
     "show_help": "Show keyboard shortcuts",
     "focus_search_alt": "Focus search"
+  },
+  "audio": {
+    "ready": "Audio ready",
+    "preparing": "Preparing audio",
+    "content_changed": "Content changed — audio will be updated",
+    "unavailable": "No text to read aloud",
+    "progress": "{{ percent }}% prepared",
+    "verified": "verified {{ date }}"
   }
 }

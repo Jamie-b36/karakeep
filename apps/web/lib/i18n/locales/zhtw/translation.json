@@ -24,6 +24,8 @@
     "archive": "封存",
     "home": "首頁",
     "rss": "訂閱",
+    "daily_reading": "每日閱讀",
+    "audio": "音訊",
     "highlights": "標記重點",
     "source": "來源",
     "bookmark_types": {
@@ -1172,6 +1174,17 @@
     "no_feed_articles": {
       "title": "還沒有來自訂閱源的文章",
       "description": "訂閱的新文章在擷取後會顯示在這裡。"
+    },
+    "daily_reading_tooltip": {
+      "description": "標示「每日閱讀」標籤的文章（由你的每日指令碼新增）會顯示在這裡。"
+    },
+    "no_daily_reading": {
+      "title": "還沒有每日閱讀文章",
+      "description": "你的指令碼為文章加上標籤後，每日閱讀文章會顯示在這裡。"
+    },
+    "no_audio": {
+      "title": "還沒有音訊",
+      "description": "系統會自動為你最近的每日閱讀、RSS 和主資料庫文章產生音訊。準備好的文章會顯示在這裡。"
     }
   },
   "view_options": {
@@ -1267,5 +1280,13 @@
     "deselect_all": "取消全選",
     "show_help": "顯示鍵盤快捷鍵",
     "focus_search_alt": "聚焦搜尋"
+  },
+  "audio": {
+    "ready": "音訊已就緒",
+    "preparing": "正在準備音訊",
+    "content_changed": "內容已變更 — 音訊將會更新",
+    "unavailable": "沒有可朗讀的文字",
+    "progress": "已準備 {{ percent }}%",
+    "verified": "已驗證 {{ date }}"
   }
 }

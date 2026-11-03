@@ -21,6 +21,8 @@
     "video": "Video",
     "home": "Home",
     "rss": "Feeds",
+    "daily_reading": "Dagelijks lezen",
+    "audio": "Audio",
     "password": "Wachtwoord",
     "action": "Actie",
     "key": "Sleutel",
@@ -1176,6 +1178,17 @@
     "no_feed_articles": {
       "title": "Nog geen artikelen uit je feeds",
       "description": "Nieuwe artikelen uit je abonnementen verschijnen hier zodra ze zijn opgehaald."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artikelen met de tag “Dagelijks lezen” (toegevoegd door je dagelijkse script) verschijnen hier."
+    },
+    "no_daily_reading": {
+      "title": "Nog geen artikelen van dagelijks lezen",
+      "description": "Je dagelijkse artikelen verschijnen hier zodra je script ze heeft getagd."
+    },
+    "no_audio": {
+      "title": "Nog geen audio",
+      "description": "Audio wordt automatisch gegenereerd voor je recente artikelen uit dagelijks lezen, RSS en de hoofdbibliotheek. Voorbereide artikelen verschijnen hier."
     }
   },
   "view_options": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Alles deselecteren",
     "show_help": "Sneltoetsen tonen",
     "focus_search_alt": "Focus op zoeken"
+  },
+  "audio": {
+    "ready": "Audio klaar",
+    "preparing": "Audio wordt voorbereid",
+    "content_changed": "Inhoud gewijzigd — audio wordt bijgewerkt",
+    "unavailable": "Geen tekst om voor te lezen",
+    "progress": "{{ percent }}% voorbereid",
+    "verified": "gecontroleerd {{ date }}"
   }
 }

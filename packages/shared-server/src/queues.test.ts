@@ -67,7 +67,7 @@ describe("enqueueSpeechPreparation", () => {
     { inLibrary: false },
     { inLibrary: true, archived: true },
     { inLibrary: true, type: "text" },
-  ])("skips articles outside the main library: %s", async (bookmark) => {
+  ])("skips uneligible event-path articles: %s", async (bookmark) => {
     mocks.config.speech.kokoroUrl = "http://kokoro:4320";
     mocks.config.speech.kokoroToken = "configured";
     mocks.find.mockResolvedValue(bookmark);
@@ -76,5 +76,32 @@ describe("enqueueSpeechPreparation", () => {
       .mockResolvedValue("job");
     await enqueueSpeechPreparation("bookmark");
     expect(enqueue).not.toHaveBeenCalled();
+  });
+
+  it("queues unsaved articles only when the worker passes allowUnsaved", async () => {
+    mocks.config.speech.kokoroUrl = "http://kokoro:4320";
+    mocks.config.speech.kokoroToken = "configured";
+    mocks.find.mockResolvedValue({
+      createdAt: new Date(2000),
+      userId: "owner",
+      type: "link",
+      inLibrary: false,
+      archived: false,
+    });
+    const enqueue = vi
+      .spyOn(SpeechPreparationQueue, "enqueue")
+      .mockResolvedValue("job");
+    // Event paths (crawls, saves) still skip unsaved articles.
+    await enqueueSpeechPreparation("bookmark", { groupId: "owner" });
+    expect(enqueue).not.toHaveBeenCalled();
+    // The reconciliation pass opts in for its verified RSS/daily pool members.
+    await enqueueSpeechPreparation("bookmark", {
+      groupId: "owner",
+      allowUnsaved: true,
+    });
+    expect(enqueue).toHaveBeenCalledWith(
+      { bookmarkId: "bookmark", start: 0 },
+      expect.objectContaining({ groupId: "owner" }),
+    );
   });
 });

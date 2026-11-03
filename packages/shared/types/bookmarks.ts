@@ -170,6 +170,12 @@ export const zBookmarkContentSchema = z.discriminatedUnion("type", [
 ]);
 export type ZBookmarkContent = z.infer<typeof zBookmarkContentSchema>;
 
+// The daily-reading section and the speech-preparation daily pool both select
+// articles by this tag; an external script adds it with this exact name, so
+// match it tolerantly (case, spaces, hyphens, underscores).
+export const DAILY_READING_TAG = "daily reading";
+export const DAILY_READING_TAG_NORMALIZED = "dailyreading";
+
 export const zBookmarkSourceSchema = z.enum([
   "api",
   "web",
@@ -299,6 +305,10 @@ export const zGetBookmarksRequestSchema = z.object({
   // Only RSS-sourced bookmarks or bookmarks with an import association to one
   // of the user's feeds. Cannot be combined with listId, tagId, or rssFeedId.
   rssOnly: z.boolean().optional(),
+  // Only bookmarks tagged with this tag name, matched case-insensitively with
+  // spaces/hyphens/underscores normalized away. Cannot be combined with
+  // listId, tagId, rssFeedId, or rssOnly.
+  tagName: z.string().min(1).max(128).optional(),
   limit: z.number().int().min(1).max(MAX_NUM_BOOKMARKS_PER_PAGE).optional(),
   cursor: zCursorV2.nullish(),
   // TODO: This was done for backward comptability. At this point, all clients should be settings this to true.

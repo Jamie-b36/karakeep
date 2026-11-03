@@ -795,6 +795,8 @@
     "key": "キー",
     "home": "ホーム",
     "rss": "フィード",
+    "daily_reading": "デイリーリーディング",
+    "audio": "音声",
     "actions": "アクション",
     "created_at": "作成日",
     "type": "種類",
@@ -1162,6 +1164,17 @@
     "no_feed_articles": {
       "title": "フィードからの記事はまだありません",
       "description": "購読しているフィードの新しい記事は、取得されるとここに表示されます。"
+    },
+    "daily_reading_tooltip": {
+      "description": "「デイリーリーディング」タグ付きの記事（毎日のスクリプトが追加）がここに表示されます。"
+    },
+    "no_daily_reading": {
+      "title": "デイリーリーディングの記事はまだありません",
+      "description": "スクリプトによってタグが付けられると、デイリーリーディングの記事がここに表示されます。"
+    },
+    "no_audio": {
+      "title": "音声はまだありません",
+      "description": "最近のデイリーリーディング・RSS・メインライブラリの記事に対して音声が自動生成されます。準備ができた記事がここに表示されます。"
     }
   },
   "bookmark_editor": {
@@ -1267,5 +1280,13 @@
     "deselect_all": "選択解除",
     "show_help": "キーボードショートカットを表示",
     "focus_search_alt": "検索にフォーカス"
+  },
+  "audio": {
+    "ready": "音声準備完了",
+    "preparing": "音声を準備中",
+    "content_changed": "コンテンツが変更されました — 音声は更新されます",
+    "unavailable": "読み上げるテキストがありません",
+    "progress": "{{ percent }}% 準備済み",
+    "verified": "{{ date }} に確認"
   }
 }

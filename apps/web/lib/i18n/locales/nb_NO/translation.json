@@ -2,6 +2,8 @@
   "common": {
     "home": "Hjem",
     "rss": "Feeder",
+    "daily_reading": "Daglig lesning",
+    "audio": "Lyd",
     "name": "Navn",
     "roles": {
       "user": "Bruker",
@@ -1166,6 +1168,17 @@
     "no_feed_articles": {
       "title": "Ingen artikler fra feedene dine ennå",
       "description": "Nye artikler fra abonnementene dine vises her når de er hentet."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artikler merket «Daglig lesning» (lagt til av det daglige skriptet ditt) vises her."
+    },
+    "no_daily_reading": {
+      "title": "Ingen artikler fra daglig lesning ennå",
+      "description": "Artiklene dine dukker opp her når skriptet ditt har merket dem."
+    },
+    "no_audio": {
+      "title": "Ingen lyd ennå",
+      "description": "Lyd genereres automatisk for de nyeste artiklene fra daglig lesning, RSS og hovedbiblioteket. Forberedte artikler vises her."
     }
   },
   "bookmark_editor": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Avmarker alle",
     "show_help": "Vis tastatursnarveier",
     "focus_search_alt": "Fokuser på søk"
+  },
+  "audio": {
+    "ready": "Lyd klar",
+    "preparing": "Forbereder lyd",
+    "content_changed": "Innholdet er endret — lyden oppdateres",
+    "unavailable": "Ingen tekst å lese opp",
+    "progress": "forberedt {{ percent }} %",
+    "verified": "verifisert {{ date }}"
   }
 }

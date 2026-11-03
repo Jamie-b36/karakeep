@@ -33,6 +33,8 @@
     "archive": "Arhivă",
     "home": "Acasă",
     "rss": "Fluxuri",
+    "daily_reading": "Lectura zilnică",
+    "audio": "Audio",
     "title": "Titlu",
     "description": "Descriere",
     "summary": "Rezumat",
@@ -1178,6 +1180,17 @@
     "no_feed_articles": {
       "title": "Niciun articol din fluxurile tale încă",
       "description": "Noile articole din abonamentele tale vor apărea aici când sunt preluate."
+    },
+    "daily_reading_tooltip": {
+      "description": "Articolele etichetate „Lectura zilnică” (adăugate de scriptul dvs. zilnic) apar aici."
+    },
+    "no_daily_reading": {
+      "title": "Încă nu există articole de lectură zilnică",
+      "description": "Articolele de lectură zilnică vor apărea aici după ce scriptul dvs. le etichetează."
+    },
+    "no_audio": {
+      "title": "Încă nu există audio",
+      "description": "Se generează automat audio pentru articolele recente de lectură zilnică, RSS și biblioteca principală. Articolele pregătite vor apărea aici."
     }
   },
   "cleanups": {
@@ -1278,5 +1291,13 @@
     "deselect_all": "Deselectează tot",
     "show_help": "Afișează scurtăturile de tastatură",
     "focus_search_alt": "Focalizează căutarea"
+  },
+  "audio": {
+    "ready": "Audio gata",
+    "preparing": "Se pregătește audio",
+    "content_changed": "Conținutul s-a modificat — audio-ul va fi actualizat",
+    "unavailable": "Nu există text de citit cu voce tare",
+    "progress": "pregătit {{ percent }} %",
+    "verified": "verificat {{ date }}"
   }
 }

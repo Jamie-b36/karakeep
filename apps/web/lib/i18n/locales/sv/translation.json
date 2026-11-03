@@ -24,6 +24,8 @@
     "tags": "Taggar",
     "home": "Hem",
     "rss": "Flöden",
+    "daily_reading": "Daglig läsning",
+    "audio": "Ljud",
     "highlights": "Höjdpunkter",
     "source": "Källa",
     "bookmark_types": {
@@ -1166,6 +1168,17 @@
     "no_feed_articles": {
       "title": "Inga artiklar från dina flöden än",
       "description": "Nya artiklar från dina prenumerationer visas här när de hämtats."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artiklar taggade ”Daglig läsning” (tillagda av ditt dagliga skript) visas här."
+    },
+    "no_daily_reading": {
+      "title": "Inga artiklar från daglig läsning än",
+      "description": "Dina dagliga artiklar visas här när ditt skript har taggat dem."
+    },
+    "no_audio": {
+      "title": "Inget ljud än",
+      "description": "Ljud genereras automatiskt för dina senaste artiklar från daglig läsning, RSS och huvudbiblioteket. Förberedda artiklar visas här."
     }
   },
   "bookmark_editor": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Avmarkera alla",
     "show_help": "Visa tangentbordsgenvägar",
     "focus_search_alt": "Fokusera på sök"
+  },
+  "audio": {
+    "ready": "Ljud klart",
+    "preparing": "Förbereder ljud",
+    "content_changed": "Innehållet har ändrats — ljudet uppdateras",
+    "unavailable": "Ingen text att läsa upp",
+    "progress": "{{ percent }}% förberett",
+    "verified": "verifierat {{ date }}"
   }
 }

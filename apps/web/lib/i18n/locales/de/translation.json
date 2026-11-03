@@ -24,6 +24,8 @@
     "archive": "Archiv",
     "home": "Startseite",
     "rss": "Feeds",
+    "daily_reading": "Tägliche Lektüre",
+    "audio": "Audio",
     "highlights": "Textmarkierungen",
     "source": "Quelle",
     "bookmark_types": {
@@ -1176,6 +1178,17 @@
     "no_feed_articles": {
       "title": "Noch keine Artikel aus deinen Feeds",
       "description": "Neue Artikel aus deinen Abonnements erscheinen hier, sobald sie abgerufen wurden."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artikel mit dem Tag „Tägliche Lektüre“ (von deinem täglichen Skript) erscheinen hier."
+    },
+    "no_daily_reading": {
+      "title": "Noch keine Artikel der täglichen Lektüre",
+      "description": "Deine Artikel der täglichen Lektüre erscheinen hier, sobald dein Skript sie verschlagwortet."
+    },
+    "no_audio": {
+      "title": "Noch kein Audio",
+      "description": "Audio wird automatisch für deine aktuellen Artikel aus täglicher Lektüre, RSS und der Hauptbibliothek erstellt. Fertig aufbereitete Artikel erscheinen hier."
     }
   },
   "view_options": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Auswahl aufheben",
     "show_help": "Tastenkombinationen anzeigen",
     "focus_search_alt": "Suche fokussieren"
+  },
+  "audio": {
+    "ready": "Audio bereit",
+    "preparing": "Audio wird vorbereitet",
+    "content_changed": "Inhalt geändert — Audio wird aktualisiert",
+    "unavailable": "Kein Text zum Vorlesen",
+    "progress": "{{ percent }} % vorbereitet",
+    "verified": "geprüft {{ date }}"
   }
 }

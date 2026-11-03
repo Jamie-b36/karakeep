@@ -142,7 +142,13 @@ export const SpeechPreparationQueue =
 
 export async function enqueueSpeechPreparation(
   bookmarkId: string,
-  opts?: Omit<EnqueueOptions, "idempotencyKey">,
+  opts?: Omit<EnqueueOptions, "idempotencyKey"> & {
+    // Pass this only when the caller has already verified the bookmark is an
+    // eligible read-aloud target, e.g. the speech worker reconciliation pass
+    // queueing unsaved daily/RSS articles. Event paths (crawls, saves) keep
+    // the main-library restriction so crawled RSS floods are not prepared.
+    allowUnsaved?: boolean;
+  },
 ) {
   if (!serverConfig.speech.kokoroUrl || !serverConfig.speech.kokoroToken)
     return;
@@ -157,7 +163,8 @@ export async function enqueueSpeechPreparation(
     },
   });
   if (
-    !bookmark?.inLibrary ||
+    !bookmark ||
+    (!bookmark.inLibrary && !opts?.allowUnsaved) ||
     bookmark.archived ||
     bookmark.type !== BookmarkTypes.LINK
   )

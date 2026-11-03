@@ -12,12 +12,14 @@ import { TRPCError } from "@trpc/server";
 import { TFunction } from "i18next";
 import {
   Archive,
+  CalendarDays,
   ClipboardList,
   Highlighter,
   Home,
   Rss,
   Search,
   Tag,
+  Volume2,
 } from "lucide-react";
 
 import { PluginManager, PluginType } from "@karakeep/shared/plugins";
@@ -76,6 +78,16 @@ export default async function Dashboard({
         name: t("common.rss"),
         icon: <Rss size={18} />,
         path: "/dashboard/feeds",
+      },
+      {
+        name: t("common.daily_reading"),
+        icon: <CalendarDays size={18} />,
+        path: "/dashboard/daily",
+      },
+      {
+        name: t("common.audio"),
+        icon: <Volume2 size={18} />,
+        path: "/dashboard/audio",
       },
       {
         name: t("common.tags"),

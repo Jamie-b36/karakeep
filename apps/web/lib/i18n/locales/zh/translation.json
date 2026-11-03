@@ -24,6 +24,8 @@
     "archive": "归档",
     "home": "主页",
     "rss": "订阅",
+    "daily_reading": "每日阅读",
+    "audio": "音频",
     "highlights": "高亮",
     "source": "来源",
     "bookmark_types": {
@@ -1162,6 +1164,17 @@
     "no_feed_articles": {
       "title": "还没有来自订阅源的文章",
       "description": "订阅的新文章在抓取后会显示在这里。"
+    },
+    "daily_reading_tooltip": {
+      "description": "标有「每日阅读」标签的文章（由你的每日脚本添加）会显示在这里。"
+    },
+    "no_daily_reading": {
+      "title": "还没有每日阅读文章",
+      "description": "你的脚本为文章加上标签后，每日阅读文章会显示在这里。"
+    },
+    "no_audio": {
+      "title": "还没有音频",
+      "description": "系统会自动为您最近的每日阅读、RSS 和主库文章生成音频。已准备好的文章会显示在这里。"
     }
   },
   "bookmark_editor": {
@@ -1267,5 +1280,13 @@
     "deselect_all": "取消全选",
     "show_help": "显示键盘快捷键",
     "focus_search_alt": "聚焦搜索"
+  },
+  "audio": {
+    "ready": "音频已就绪",
+    "preparing": "正在准备音频",
+    "content_changed": "内容已更改 — 音频将会更新",
+    "unavailable": "没有可朗读的文本",
+    "progress": "已准备 {{ percent }}%",
+    "verified": "已验证 {{ date }}"
   }
 }

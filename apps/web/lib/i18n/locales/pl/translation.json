@@ -24,6 +24,8 @@
     "archive": "Archiwum",
     "home": "Strona główna",
     "rss": "Kanały",
+    "daily_reading": "Codzienne czytanie",
+    "audio": "Dźwięk",
     "bookmark_types": {
       "title": "Typ zakładki",
       "text": "Tekst",
@@ -1180,6 +1182,17 @@
     "no_feed_articles": {
       "title": "Jeszcze nie ma artykułów z twoich kanałów",
       "description": "Nowe artykuły z twoich subskrypcji pojawią się tutaj po ich pobraniu."
+    },
+    "daily_reading_tooltip": {
+      "description": "Artykuły oznaczone tagiem „Codzienne czytanie” (dodawanym przez codzienny skrypt) pojawią się tutaj."
+    },
+    "no_daily_reading": {
+      "title": "Nie ma jeszcze artykułów codziennego czytania",
+      "description": "Twoje codzienne artykuły pojawią się tutaj po nadaniu tagu przez skrypt."
+    },
+    "no_audio": {
+      "title": "Nie ma jeszcze dźwięku",
+      "description": "Dźwięk jest generowany automatycznie dla najnowszych artykułów codziennego czytania, RSS i głównej biblioteki. Przygotowane artykuły pojawią się tutaj."
     }
   },
   "bookmark_editor": {
@@ -1285,5 +1298,13 @@
     "deselect_all": "Odznacz wszystko",
     "show_help": "Pokaż skróty klawiszowe",
     "focus_search_alt": "Ustaw fokus na wyszukiwanie"
+  },
+  "audio": {
+    "ready": "Dźwięk gotowy",
+    "preparing": "Przygotowywanie dźwięku",
+    "content_changed": "Treść zmieniona — dźwięk zostanie zaktualizowany",
+    "unavailable": "Brak tekstu do przeczytania na głos",
+    "progress": "przygotowano {{ percent }} %",
+    "verified": "zweryfikowano {{ date }}"
   }
 }

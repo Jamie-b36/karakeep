@@ -9,6 +9,8 @@
     "archive": "보관",
     "home": "홈",
     "rss": "피드",
+    "daily_reading": "데일리 리딩",
+    "audio": "오디오",
     "bookmark_types": {
       "title": "북마크 유형",
       "link": "링크",
@@ -1162,6 +1164,17 @@
     "no_feed_articles": {
       "title": "피드의 글이 아직 없습니다",
       "description": "구독 중인 피드의 새 글은 가져와진 후 여기에 표시됩니다."
+    },
+    "daily_reading_tooltip": {
+      "description": "“데일리 리딩” 태그가 붙은 글(매일의 스크립트가 추가)이 여기에 표시됩니다."
+    },
+    "no_daily_reading": {
+      "title": "아직 데일리 리딩 글이 없습니다",
+      "description": "스크립트가 태그를 붙이면 데일리 리딩 글이 여기에 표시됩니다."
+    },
+    "no_audio": {
+      "title": "아직 오디오가 없습니다",
+      "description": "최근 데일리 리딩, RSS, 기본 라이브러리 글에 대해 오디오가 자동 생성됩니다. 준비된 글이 여기에 표시됩니다."
     }
   },
   "bookmark_editor": {
@@ -1267,5 +1280,13 @@
     "deselect_all": "모두 선택 해제",
     "show_help": "키보드 단축키 표시",
     "focus_search_alt": "검색창 포커스"
+  },
+  "audio": {
+    "ready": "오디오 준비됨",
+    "preparing": "오디오 준비 중",
+    "content_changed": "내용이 변경됨 — 오디오가 업데이트됩니다",
+    "unavailable": "읽어 줄 텍스트가 없습니다",
+    "progress": "{{ percent }}% 준비됨",
+    "verified": "{{ date }} 확인됨"
   }
 }

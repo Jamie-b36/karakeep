@@ -26,6 +26,8 @@
     "archive": "Arşiv",
     "home": "Ana Sayfa",
     "rss": "Akışlar",
+    "daily_reading": "Günlük okuma",
+    "audio": "Ses",
     "size": "Boyut",
     "bookmark_types": {
       "text": "Metin",
@@ -1166,6 +1168,17 @@
     "no_feed_articles": {
       "title": "Akışlarınızdan henüz makale yok",
       "description": "Aboneliklerinizin yeni makaleleri alındığında burada görünecek."
+    },
+    "daily_reading_tooltip": {
+      "description": "Günlük betiğinizin eklediği “Günlük okuma” etiketli makaleler burada görünür."
+    },
+    "no_daily_reading": {
+      "title": "Henüz günlük okuma makalesi yok",
+      "description": "Betiğiniz makaleleri etiketlediğinde günlük okuma makaleleri burada görünür."
+    },
+    "no_audio": {
+      "title": "Henüz ses yok",
+      "description": "Son günlük okuma, RSS ve ana kütüphane makaleleriniz için otomatik olarak ses oluşturulur. Hazır olan makaleler burada görünür."
     }
   },
   "bookmark_editor": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Seçimi kaldır",
     "show_help": "Klavye kısayollarını göster",
     "focus_search_alt": "Aramaya odaklan"
+  },
+  "audio": {
+    "ready": "Ses hazır",
+    "preparing": "Ses hazırlanıyor",
+    "content_changed": "İçerik değişti — ses güncellenecek",
+    "unavailable": "Yüksek sesle okunacak metin yok",
+    "progress": "{{ percent }}% hazırlandı",
+    "verified": "doğrulandı {{ date }}"
   }
 }

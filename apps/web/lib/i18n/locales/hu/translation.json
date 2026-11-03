@@ -655,6 +655,8 @@
     "video": "Videó",
     "home": "Otthon",
     "rss": "Hírforrások",
+    "daily_reading": "Napi olvasmány",
+    "audio": "Hang",
     "key": "Kulcs",
     "search": "Keresés",
     "type": "Típus",
@@ -1166,6 +1168,17 @@
     "no_feed_articles": {
       "title": "Még nincsenek cikkek a hírforrásokból",
       "description": "A feliratkozások új cikkei itt jelennek meg, miután letöltésre kerültek."
+    },
+    "daily_reading_tooltip": {
+      "description": "A „Napi olvasmány” címkéjű cikkek (a napi szkripted adja hozzá) itt jelennek meg."
+    },
+    "no_daily_reading": {
+      "title": "Még nincsenek napi olvasmányok",
+      "description": "A napi olvasmányok megjelennek itt, miután a szkripted felcímkézi őket."
+    },
+    "no_audio": {
+      "title": "Még nincs hang",
+      "description": "A legutóbbi napi olvasmány, RSS és főkönyvtári cikkekhez automatikusan hang készül. Az elkészített cikkek itt jelennek meg."
     }
   },
   "bookmark_editor": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Kijelölés megszüntetése",
     "show_help": "Billentyűkombinációk megjelenítése",
     "focus_search_alt": "Keresés fókuszálása"
+  },
+  "audio": {
+    "ready": "Hang kész",
+    "preparing": "Hang előkészítése",
+    "content_changed": "A tartalom megváltozott — a hang frissül",
+    "unavailable": "Nincs felolvasandó szöveg",
+    "progress": "{{ percent }}% elkészült",
+    "verified": "ellenőrizve {{ date }}"
   }
 }

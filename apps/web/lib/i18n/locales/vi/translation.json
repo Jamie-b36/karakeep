@@ -802,6 +802,8 @@
     "highlights": "Đánh dấu",
     "home": "Trang chủ",
     "rss": "Nguồn tin",
+    "daily_reading": "Đọc hàng ngày",
+    "audio": "Âm thanh",
     "bookmark_types": {
       "link": "Liên kết",
       "title": "Loại đánh dấu",
@@ -1172,6 +1174,17 @@
     "no_feed_articles": {
       "title": "Chưa có bài viết nào từ nguồn tin của bạn",
       "description": "Bài viết mới từ các đăng kí của bạn sẽ xuất hiện ở đây khi được tải về."
+    },
+    "daily_reading_tooltip": {
+      "description": "Các bài viết có thẻ “Đọc hàng ngày” (do kịch bản hàng ngày của bạn thêm vào) sẽ hiển thị ở đây."
+    },
+    "no_daily_reading": {
+      "title": "Chưa có bài đọc hàng ngày nào",
+      "description": "Các bài đọc hàng ngày của bạn sẽ hiển thị ở đây sau khi kịch bản của bạn gắn thẻ."
+    },
+    "no_audio": {
+      "title": "Chưa có âm thanh",
+      "description": "Âm thanh được tạo tự động cho các bài viết gần đây trong phần đọc hàng ngày, RSS và thư viện chính. Các bài đã chuẩn bị xong sẽ hiển thị ở đây."
     }
   },
   "view_options": {
@@ -1267,5 +1280,13 @@
     "deselect_all": "Bỏ chọn tất cả",
     "show_help": "Hiển thị phím tắt",
     "focus_search_alt": "Tiêu điểm tìm kiếm"
+  },
+  "audio": {
+    "ready": "Âm thanh sẵn sàng",
+    "preparing": "Đang chuẩn bị âm thanh",
+    "content_changed": "Nội dung đã thay đổi — âm thanh sẽ được cập nhật",
+    "unavailable": "Không có văn bản để đọc to",
+    "progress": "đã chuẩn bị {{ percent }}%",
+    "verified": "đã xác minh {{ date }}"
   }
 }

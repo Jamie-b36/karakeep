@@ -3,6 +3,7 @@ import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
   bookmarkLinks,
+  bookmarkTags,
   bookmarks,
   rssFeedImportsTable,
   tagsOnBookmarks,
@@ -2058,6 +2059,70 @@ describe("RSS library separation", () => {
     });
     expect(manualResave.id).toEqual(unsaved.id);
     expect(manualResave.inLibrary).toBe(true);
+  });
+
+  test<CustomTestContext>("tagName filter matches tolerant name variants and enforces ownership", async ({
+    apiCallers,
+    db,
+  }) => {
+    const api = apiCallers[0].bookmarks;
+    const tagged = await api.createBookmark({
+      url: "https://example.com/daily",
+      type: BookmarkTypes.LINK,
+    });
+    const untagged = await api.createBookmark({
+      url: "https://example.com/other",
+      type: BookmarkTypes.LINK,
+    });
+    const otherTagged = await apiCallers[1].bookmarks.createBookmark({
+      url: "https://example.com/daily",
+      type: BookmarkTypes.LINK,
+    });
+    // The external script tags articles "daily reading"; store a variant.
+    await api.updateTags({
+      bookmarkId: tagged.id,
+      attach: [{ tagName: "Daily_Reading" }],
+      detach: [],
+    });
+    await apiCallers[1].bookmarks.updateTags({
+      bookmarkId: otherTagged.id,
+      attach: [{ tagName: "daily reading" }],
+      detach: [],
+    });
+
+    // Historical tag variants can coexist on the same bookmark. They must
+    // not consume pagination slots or multiply the returned tag joins.
+    const [variant] = await db
+      .insert(bookmarkTags)
+      .values({
+        name: "daily-reading",
+        userId: tagged.userId,
+      })
+      .returning();
+    await db.insert(tagsOnBookmarks).values({
+      bookmarkId: tagged.id,
+      tagId: variant!.id,
+      attachedBy: "human",
+    });
+    const page = await api.getBookmarks({ tagName: "daily reading", limit: 1 });
+    expect(page.bookmarks.map((b) => b.id)).toEqual([tagged.id]);
+    expect(page.nextCursor).toBeNull();
+
+    // Tolerant matching across case/spacing variants, own user only.
+    const res = await api.getBookmarks({ tagName: "daily-reading" });
+    expect(res.bookmarks.map((b) => b.id)).toEqual([tagged.id]);
+    expect(res.bookmarks.map((b) => b.id)).not.toContain(untagged.id);
+    expect(res.bookmarks[0]!.tags.map((t) => t.name.toLowerCase())).toContain(
+      "daily_reading",
+    );
+
+    // Non-matching tag names return nothing, tagName cannot combine.
+    expect(
+      (await api.getBookmarks({ tagName: "nonsense tag" })).bookmarks,
+    ).toEqual([]);
+    await expect(
+      api.getBookmarks({ tagName: "daily reading", rssOnly: true }),
+    ).rejects.toThrowError();
   });
 
   test<CustomTestContext>("unfiltered getBookmarks keeps backwards compatibility; rssOnly cannot combine with other strategies", async ({

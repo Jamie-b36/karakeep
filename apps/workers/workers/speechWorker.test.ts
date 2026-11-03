@@ -1,3 +1,4 @@
+import Database from "better-sqlite3";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,6 +20,9 @@ const mocks = vi.hoisted(() => {
     select,
     find: vi.fn(),
     owners: vi.fn(),
+    insertValues: vi.fn(),
+    insertConflict: vi.fn(),
+    deleteWhere: vi.fn(),
     createRunner: vi.fn(),
     errorLog: vi.fn(),
     infoLog: vi.fn(),
@@ -37,6 +41,23 @@ const mocks = vi.hoisted(() => {
 vi.mock("@karakeep/db", () => ({
   db: {
     select: () => mocks.select,
+    insert: () => ({
+      values: (...values: unknown[]) => {
+        mocks.insertValues(...values);
+        return {
+          onConflictDoUpdate: (...conflict: unknown[]) => {
+            mocks.insertConflict(...conflict);
+            return Promise.resolve();
+          },
+        };
+      },
+    }),
+    delete: () => ({
+      where: (...where: unknown[]) => {
+        mocks.deleteWhere(...where);
+        return Promise.resolve();
+      },
+    }),
     query: {
       bookmarks: { findFirst: mocks.find },
       users: { findMany: mocks.owners },
@@ -117,65 +138,119 @@ beforeEach(() => {
 });
 
 describe("speech preparation", () => {
-  it("seeds the ten most recent saved readable links", async () => {
+  it("seeds five daily, three RSS and two main readable articles per owner", async () => {
+    // Each pool's only page returns two readable (< quota) rows with distinct
+    // ids, so every pool contributes and the pass makes six enqueues.
+    const row = (id: string) => ({ id, userId: "owner" });
+    mocks.select.offset
+      .mockResolvedValueOnce([row("daily-a"), row("daily-b")])
+      .mockResolvedValueOnce([row("rss-a"), row("rss-b")])
+      .mockResolvedValue([row("main-a"), row("main-b")]);
     await prepareRecentSpeech();
     expect(mocks.select.limit).toHaveBeenCalledWith(25);
     expect(mocks.initial.mock.calls).toEqual([
-      ["newest", { groupId: "owner" }],
-      ["older", { groupId: "owner" }],
+      // Daily pool first, tolerating unsaved (script-created) articles.
+      ["daily-a", { groupId: "owner", allowUnsaved: true }],
+      ["daily-b", { groupId: "owner", allowUnsaved: true }],
+      // RSS pool, tolerating unsaved feed articles.
+      ["rss-a", { groupId: "owner", allowUnsaved: true }],
+      ["rss-b", { groupId: "owner", allowUnsaved: true }],
+      // Main library pool stays restricted to saved articles.
+      ["main-a", { groupId: "owner", allowUnsaved: false }],
+      ["main-b", { groupId: "owner", allowUnsaved: false }],
     ]);
   });
 
-  it("replaces unreadable newer links until ten actual articles are queued", async () => {
-    const readable = Array.from({ length: 10 }, (_, index) => ({
-      id: `readable-${index}`,
+  it("replaces unreadable newer articles until a pool's quota is met", async () => {
+    const dailyReadable = Array.from({ length: 5 }, (_, index) => ({
+      id: `daily-${index}`,
       userId: "owner",
-      htmlContent: "<p>Readable article.</p>",
+      htmlContent: "<p>Daily article.</p>",
     }));
-    mocks.select.offset.mockResolvedValue([
-      { id: "image-only", userId: "owner", htmlContent: "<img src='image'>" },
-      ...readable,
-    ]);
-    mocks.html.mockImplementation(async (link) => link.htmlContent);
-    await prepareRecentSpeech();
-    expect(mocks.initial).toHaveBeenCalledTimes(10);
-    expect(mocks.initial.mock.calls[0]![0]).toBe("readable-0");
-    expect(mocks.initial.mock.calls[9]![0]).toBe("readable-9");
-  });
-
-  it("pages past unreadable links without blocking the ten-article backfill", async () => {
+    const rssUnreadable = Array.from({ length: 25 }, (_, index) => ({
+      id: `rss-empty-${index}`,
+      userId: "owner",
+      htmlContent: "<img src='image'>",
+    }));
+    const rssReadable = Array.from({ length: 25 }, (_, index) => ({
+      id: `rss-${index}`,
+      userId: "owner",
+      htmlContent: "<p>RSS article.</p>",
+    }));
+    const mainReadable = Array.from({ length: 2 }, (_, index) => ({
+      id: `main-${index}`,
+      userId: "owner",
+      htmlContent: "<p>Main article.</p>",
+    }));
     mocks.select.offset
-      .mockResolvedValueOnce(
-        Array.from({ length: 25 }, (_, index) => ({
-          id: `empty-${index}`,
-          userId: "owner",
-          htmlContent: "<img src='image'>",
-        })),
-      )
-      .mockResolvedValueOnce(
-        Array.from({ length: 10 }, (_, index) => ({
-          id: `readable-${index}`,
-          userId: "owner",
-          htmlContent: "<p>Read me.</p>",
-        })),
-      );
+      .mockResolvedValueOnce(dailyReadable) // daily page 0
+      .mockResolvedValueOnce(rssUnreadable) // rss page 0
+      .mockResolvedValueOnce(rssReadable) // rss page 1
+      .mockResolvedValueOnce(mainReadable); // main page 0
     mocks.html.mockImplementation(async (link) => link.htmlContent);
     await prepareRecentSpeech();
-    expect(mocks.select.offset.mock.calls).toEqual([[0], [25]]);
-    expect(mocks.initial).toHaveBeenCalledTimes(10);
+    expect(mocks.select.offset.mock.calls).toEqual([[0], [0], [25], [0]]);
+    expect(mocks.initial.mock.calls.map(([id]) => id)).toEqual([
+      "daily-0",
+      "daily-1",
+      "daily-2",
+      "daily-3",
+      "daily-4",
+      "rss-0",
+      "rss-1",
+      "rss-2",
+      "main-0",
+      "main-1",
+    ]);
   });
 
-  it("queues ten readable articles independently for each user", async () => {
+  it("prepares an article shared by daily and RSS pools only once", async () => {
+    const shared = {
+      id: "shared",
+      userId: "owner",
+      htmlContent: "<p>Shared.</p>",
+    };
+    const dailyOnly = {
+      id: "daily-only",
+      userId: "owner",
+      htmlContent: "<p>Daily.</p>",
+    };
+    const rssOnly = {
+      id: "rss-only",
+      userId: "owner",
+      htmlContent: "<p>RSS.</p>",
+    };
+    const mainOnly = {
+      id: "main-only",
+      userId: "owner",
+      htmlContent: "<p>Main.</p>",
+    };
+    mocks.select.offset
+      .mockResolvedValueOnce([shared, dailyOnly]) // daily page 0
+      .mockResolvedValueOnce([shared, rssOnly]) // rss page 0
+      .mockResolvedValueOnce([mainOnly]); // main page 0
+    mocks.html.mockImplementation(async (link) => link.htmlContent);
+    await prepareRecentSpeech();
+    expect(mocks.initial.mock.calls.map(([id]) => id)).toEqual([
+      "shared",
+      "daily-only",
+      "rss-only",
+      "main-only",
+    ]);
+  });
+
+  it("queues 5+3+2 readable articles independently for each user", async () => {
     mocks.owners.mockResolvedValue([{ id: "owner" }, { id: "second-owner" }]);
-    mocks.select.offset.mockImplementation(async () =>
-      Array.from({ length: 12 }, (_, index) => ({
-        id: `article-${mocks.select.offset.mock.calls.length}-${index}`,
-        userId:
-          mocks.select.offset.mock.calls.length === 1
-            ? "owner"
-            : "second-owner",
-      })),
-    );
+    let page = 0;
+    mocks.select.offset.mockImplementation(async () => {
+      const currentPage = page++;
+      return Array.from({ length: 12 }, (_, index) => ({
+        id: `article-${currentPage}-${index}`,
+        userId: currentPage < 3 ? "owner" : "second-owner",
+        htmlContent: "<p>Readable article.</p>",
+      }));
+    });
+    mocks.html.mockImplementation(async (link) => link.htmlContent);
     await prepareRecentSpeech();
     expect(mocks.initial).toHaveBeenCalledTimes(20);
     expect(
@@ -188,16 +263,79 @@ describe("speech preparation", () => {
         ([, options]) => options.groupId === "second-owner",
       ),
     ).toHaveLength(10);
-    expect(mocks.select.offset.mock.calls).toEqual([[0], [0]]);
+    expect(
+      mocks.initial.mock.calls.filter(([id]) => id.startsWith("article-0")),
+    ).toHaveLength(5);
+    expect(
+      mocks.initial.mock.calls.filter(([id]) => id.startsWith("article-1")),
+    ).toHaveLength(3);
+    expect(
+      mocks.initial.mock.calls.filter(([id]) => id.startsWith("article-2")),
+    ).toHaveLength(2);
+    expect(mocks.select.offset.mock.calls).toEqual([
+      [0],
+      [0],
+      [0],
+      [0],
+      [0],
+      [0],
+    ]);
     const dialect = new SQLiteSyncDialect();
-    const filters = mocks.select.where.mock.calls.map(([sql]) =>
-      dialect.sqlToQuery(sql),
-    );
+    const filters = mocks.select.where.mock.calls
+      .map(([sql]) => dialect.sqlToQuery(sql))
+      .filter((q) => q.sql.includes('"bookmarks"."archived" = ?'));
     expect(filters[0]!.sql).toContain('"bookmarks"."userId" = ?');
     expect(filters[0]!.params).toContain("owner");
-    expect(filters[0]!.sql).toContain('"bookmarks"."archived" = ?');
     expect(filters[0]!.params).toContain(0);
-    expect(filters[1]!.params).toContain("second-owner");
+    expect(filters[3]!.params).toContain("second-owner");
+  });
+
+  it("reserves RSS slots for non-daily articles even beyond the daily quota", async () => {
+    await prepareRecentSpeech();
+    const dialect = new SQLiteSyncDialect();
+    const filters = mocks.select.where.mock.calls.map(([filter]) =>
+      dialect.sqlToQuery(filter),
+    );
+    const database = new Database(":memory:");
+    try {
+      database.exec(`
+        CREATE TABLE bookmarks (id TEXT, userId TEXT, type TEXT, archived INTEGER, source TEXT, inLibrary INTEGER);
+        CREATE TABLE bookmarkLinks (id TEXT, htmlContent TEXT, contentAssetId TEXT);
+        CREATE TABLE bookmarkTags (id TEXT, userId TEXT, normalizedName TEXT);
+        CREATE TABLE tagsOnBookmarks (bookmarkId TEXT, tagId TEXT);
+        CREATE TABLE rssFeedImports (bookmarkId TEXT, rssFeedId TEXT);
+        CREATE TABLE rssFeeds (id TEXT, userId TEXT);
+        INSERT INTO bookmarkTags VALUES ('daily', 'owner', 'dailyreading');
+      `);
+      for (let i = 0; i < 8; i++) {
+        database
+          .prepare(
+            "INSERT INTO bookmarks VALUES (?, 'owner', 'link', 0, 'rss', 0)",
+          )
+          .run(`daily-${i}`);
+        database
+          .prepare(
+            "INSERT INTO bookmarkLinks VALUES (?, '<p>Read me</p>', NULL)",
+          )
+          .run(`daily-${i}`);
+        database
+          .prepare("INSERT INTO tagsOnBookmarks VALUES (?, 'daily')")
+          .run(`daily-${i}`);
+      }
+      database.exec(`
+        INSERT INTO bookmarks VALUES ('rss-only', 'owner', 'link', 0, 'rss', 0);
+        INSERT INTO bookmarkLinks VALUES ('rss-only', '<p>Read me</p>', NULL);
+      `);
+      const rssFilter = filters[1]!;
+      const selected = database
+        .prepare(
+          `SELECT bookmarks.id FROM bookmarks INNER JOIN bookmarkLinks ON bookmarks.id = bookmarkLinks.id WHERE ${rssFilter.sql}`,
+        )
+        .all(...rssFilter.params);
+      expect(selected).toEqual([{ id: "rss-only" }]);
+    } finally {
+      database.close();
+    }
   });
 
   it("reconciles again after a failed pass without requiring a restart", async () => {
@@ -243,6 +381,7 @@ describe("speech preparation", () => {
     await mocks.scheduledRun!();
     expect(mocks.initial).toHaveBeenCalledWith("bookmark", {
       groupId: "owner",
+      allowUnsaved: true,
     });
     mocks.enqueue.mockClear();
     mocks.synthesize.mockClear();
@@ -397,12 +536,70 @@ describe("speech preparation", () => {
 
   it.each([
     undefined,
-    { id: "bookmark", inLibrary: false, link: {} },
     { id: "bookmark", inLibrary: true, link: null },
     { id: "bookmark", inLibrary: true, archived: true, link: {} },
-  ])("skips missing or unsaved articles", async (bookmark) => {
+  ])("skips missing or archived articles", async (bookmark) => {
     mocks.find.mockResolvedValue(bookmark);
     await runSpeechPreparation(job());
+    expect(mocks.synthesize).not.toHaveBeenCalled();
+  });
+
+  it("prepares unsaved (unread) RSS and daily articles too", async () => {
+    mocks.html.mockResolvedValue("<p>Short article.</p>");
+    mocks.find.mockResolvedValue({
+      id: "bookmark",
+      userId: "owner",
+      inLibrary: false,
+      archived: false,
+      link: { htmlContent: "<p>Short article.</p>" },
+    });
+    await runSpeechPreparation(job());
+    expect(mocks.synthesize).toHaveBeenCalledWith(
+      "Short article.",
+      "kokoro:bf_emma",
+      expect.anything(),
+    );
+  });
+
+  it("records verified progress and readiness on the durable row", async () => {
+    mocks.html.mockResolvedValue("<p>Short article.</p>");
+    await runSpeechPreparation(job());
+    expect(mocks.insertValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bookmarkId: "bookmark",
+        userId: "owner",
+        verifiedThrough: Array.from("Short article.").length,
+        totalCodepoints: Array.from("Short article.").length,
+      }),
+    );
+    expect(mocks.infoLog).toHaveBeenCalledWith(
+      expect.stringContaining("fully prepared"),
+    );
+  });
+
+  it("revokes a previous ready state when verification finds evicted audio", async () => {
+    mocks.html.mockResolvedValue("<p>Short article.</p>");
+    await runSpeechPreparation(job());
+    expect(
+      mocks.insertConflict.mock.calls.at(-1)?.[0].set.verifiedThrough,
+    ).toBe(14);
+    mocks.cacheStatus.mockResolvedValueOnce([false]);
+    await runSpeechPreparation(job());
+    expect(
+      mocks.insertConflict.mock.calls.at(-1)?.[0].set.verifiedThrough,
+    ).toBe(0);
+  });
+
+  it("clears the progress row when the article has no read-aloud text", async () => {
+    mocks.html.mockResolvedValue("<img src='x'>");
+    mocks.find.mockResolvedValue({
+      id: "bookmark",
+      userId: "owner",
+      inLibrary: true,
+      link: { htmlContent: "<img src='x'>" },
+    });
+    await runSpeechPreparation(job());
+    expect(mocks.deleteWhere).toHaveBeenCalledOnce();
     expect(mocks.synthesize).not.toHaveBeenCalled();
   });
 

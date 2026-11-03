@@ -459,14 +459,16 @@ export class Bookmark extends BareBookmark {
       input.listId,
       input.tagId,
       input.rssFeedId,
-      // rssOnly requires its own query strategy, so it can't be combined.
+      // rssOnly and tagName require their own query strategies, so they can't
+      // be combined.
       ...(input.rssOnly ? [true] : []),
+      ...(input.tagName ? [true] : []),
     ].filter((f) => f !== undefined).length;
     if (filterCount > 1) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message:
-          "Cannot filter by multiple of listId, tagId, rssFeedId, and rssOnly simultaneously",
+          "Cannot filter by multiple of listId, tagId, rssFeedId, rssOnly, and tagName simultaneously",
       });
     }
 
@@ -479,6 +481,11 @@ export class Bookmark extends BareBookmark {
         delete input.listId;
       }
     }
+
+    // Mirrors the normalizedName generated column in the schema so tag-name
+    // matching stays consistent regardless of casing/spacing variants.
+    const normalizedTagName = (name: string) =>
+      name.toLowerCase().replace(/[ \-_]/g, "");
 
     // Build cursor condition for pagination
     const buildCursorCondition = (
@@ -572,6 +579,30 @@ export class Bookmark extends BareBookmark {
           .where(
             and(
               eq(tagsOnBookmarks.tagId, input.tagId),
+              eq(bookmarks.userId, ctx.user.id), // Access control
+              ...buildCommonFilters(),
+              buildCursorCondition(bookmarks.createdAt, bookmarks.id),
+            ),
+          )
+          .limit(input.limit + 1)
+          .orderBy(...buildOrderBy()),
+      );
+    } else if (input.tagName !== undefined) {
+      // PATH: Tag-name filter (e.g. the daily reading section) - start from
+      // tagsOnBookmarks and match the tag name tolerantly (case, spaces,
+      // hyphens, underscores) via the user-specific normalized tag names.
+      sq = ctx.db.$with("bookmarksSq").as(
+        ctx.db
+          .selectDistinct(getTableColumns(bookmarks))
+          .from(tagsOnBookmarks)
+          .innerJoin(bookmarkTags, eq(tagsOnBookmarks.tagId, bookmarkTags.id))
+          .innerJoin(bookmarks, eq(bookmarks.id, tagsOnBookmarks.bookmarkId))
+          .where(
+            and(
+              // normalizedName is lowercased with spaces/hyphens/underscores
+              // stripped, so daily-reading-style name variants all match.
+              eq(bookmarkTags.normalizedName, normalizedTagName(input.tagName)),
+              eq(bookmarkTags.userId, ctx.user.id), // Access control
               eq(bookmarks.userId, ctx.user.id), // Access control
               ...buildCommonFilters(),
               buildCursorCondition(bookmarks.createdAt, bookmarks.id),

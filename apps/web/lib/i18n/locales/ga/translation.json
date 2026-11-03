@@ -29,6 +29,8 @@
     "archive": "Cartlann",
     "home": "Baile",
     "rss": "Fothaí",
+    "daily_reading": "Léamh laethúil",
+    "audio": "Fuaim",
     "title": "Teideal",
     "description": "Cur síos",
     "summary": "Achoimre",
@@ -1190,6 +1192,17 @@
     "no_feed_articles": {
       "title": "Níl aon alt ó do fhothaí ann go fóill",
       "description": "Taispeánfar alt nua ó do chuid síntiúis anseo nuair a ghabhtar iad."
+    },
+    "daily_reading_tooltip": {
+      "description": "Taispeántar anseo ailt a bhfuil an chlib “Léamh laethúil” orthu (cuireann do script laethúil leis)."
+    },
+    "no_daily_reading": {
+      "title": "Níl aon léamh laethúil fós",
+      "description": "Taispeánfar do chuid léamh laethúil anseo nuair a chlibálfaidh do script iad."
+    },
+    "no_audio": {
+      "title": "Níl aon fhuaim fós",
+      "description": "Déantar fuaim a ghiniúint go huathoibríoch do na hailt is déanaí ó do léamh laethúil, RSS agus príomhleabharlann. Taispeánfar ailt ullmhaithe anseo."
     }
   },
   "cleanups": {
@@ -1292,5 +1305,13 @@
     "deselect_all": "Díroghnaigh uile",
     "show_help": "Taispeáin aicearraí méarchláir",
     "focus_search_alt": "Fócas ar an gcuardach"
+  },
+  "audio": {
+    "ready": "Fuaim réidh",
+    "preparing": "Fuaim á ullmhú",
+    "content_changed": "Athraíodh an t-ábhar — nuashonrófar an fhuaim",
+    "unavailable": "Níl aon téacs le léamh os ard",
+    "progress": "{{ percent }}% ullmhaithe",
+    "verified": "fíoraithe {{ date }}"
   }
 }

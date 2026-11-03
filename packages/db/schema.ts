@@ -807,6 +807,38 @@ export const rssFeedImportsTable = sqliteTable(
   ],
 );
 
+// Progress record for the read-aloud (speech) preparation pipeline. One row
+// per article the worker has started preparing; audio itself lives in the
+// bounded Kokoro cache, so these numbers describe the last successful
+// verification, not a permanently complete article.
+export const speechPreparationsTable = sqliteTable(
+  "speechPreparations",
+  {
+    bookmarkId: text("bookmarkId")
+      .notNull()
+      .primaryKey()
+      .references(() => bookmarks.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // Content version whose canonical chunks were last checked
+    contentVersion: text("contentVersion"),
+    // Finish offset (Unicode codepoints) whose canonical chunks were all
+    // found in the cache at the last verification
+    verifiedThrough: integer("verifiedThrough").notNull().default(0),
+    // Total readable-text codepoints at the last attempt (null while unknown)
+    totalCodepoints: integer("totalCodepoints"),
+    // When the last verification of this article happened
+    updatedAt: integer("updatedAt", { mode: "timestamp" }).notNull(),
+  },
+  (sp) => [
+    index("speechPreparations_userId_updatedAt_idx").on(
+      sp.userId,
+      sp.updatedAt,
+    ),
+  ],
+);
+
 export const backupsTable = sqliteTable(
   "backups",
   {

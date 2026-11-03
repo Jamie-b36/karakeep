@@ -28,6 +28,8 @@
     "archive": "Arkistoi",
     "home": "Koti",
     "rss": "Syötteet",
+    "daily_reading": "Päivittäinen lukeminen",
+    "audio": "Ääni",
     "title": "Otsikko",
     "description": "Kuvaus",
     "summary": "Yhteenveto",
@@ -1159,6 +1161,17 @@
     "no_feed_articles": {
       "title": "Ei vielä artikkeleita syötteistäsi",
       "description": "Uudet artikkelit tilauksistasi ilmestyvät tänne, kun ne on haettu."
+    },
+    "daily_reading_tooltip": {
+      "description": "Tunnisteella “Päivittäinen lukeminen” varustetut artikkelit (lisää päivittäinen skriptisi) näkyvät täällä."
+    },
+    "no_daily_reading": {
+      "title": "Ei vielä päivittäisen lukemisen artikkeleita",
+      "description": "Päivittäisen lukemisen artikkelit ilmestyvät tänne, kun skriptisi on lisännyt niille tunnisteen."
+    },
+    "no_audio": {
+      "title": "Ei vielä ääntä",
+      "description": "Ääni luodaan automaattisesti viimeisimmille päivittäisen lukemisen, RSS:n ja pääkirjaston artikkeleillesi. Valmiit artikkelit näkyvät täällä."
     }
   },
   "cleanups": {
@@ -1271,5 +1284,13 @@
     "deselect_all": "Poista kaikki valinnat",
     "show_help": "Näytä pikanäppäimet",
     "focus_search_alt": "Kohdista hakuun"
+  },
+  "audio": {
+    "ready": "Ääni valmis",
+    "preparing": "Valmistetaan ääntä",
+    "content_changed": "Sisältö muuttui — ääni päivitetään",
+    "unavailable": "Ei luettavaa tekstiä",
+    "progress": "valmistettu {{ percent }} %",
+    "verified": "tarkistettu {{ date }}"
   }
 }

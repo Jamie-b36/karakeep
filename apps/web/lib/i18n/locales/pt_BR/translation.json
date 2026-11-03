@@ -32,6 +32,8 @@
     "archive": "Arquivo",
     "home": "Home",
     "rss": "Feeds",
+    "daily_reading": "Leitura diária",
+    "audio": "Áudio",
     "type": "Tipo",
     "size": "Tamanho",
     "updated_at": "Atualizado em",
@@ -1173,6 +1175,17 @@
     "no_feed_articles": {
       "title": "Ainda não há artigos dos seus feeds",
       "description": "Os novos artigos das suas assinaturas aparecerão aqui quando forem buscados."
+    },
+    "daily_reading_tooltip": {
+      "description": "Os artigos com a tag “Leitura diária” (adicionados pelo seu script diário) aparecem aqui."
+    },
+    "no_daily_reading": {
+      "title": "Ainda não há artigos de leitura diária",
+      "description": "Seus artigos de leitura diária aparecerão aqui quando o seu script etiquetá-los."
+    },
+    "no_audio": {
+      "title": "Ainda não há áudio",
+      "description": "O áudio é gerado automaticamente para seus artigos recentes de leitura diária, RSS e biblioteca principal. Os artigos preparados aparecerão aqui."
     }
   },
   "bookmark_editor": {
@@ -1278,5 +1291,13 @@
     "deselect_all": "Desmarcar tudo",
     "show_help": "Mostrar atalhos de teclado",
     "focus_search_alt": "Focar na busca"
+  },
+  "audio": {
+    "ready": "Áudio pronto",
+    "preparing": "Preparando áudio",
+    "content_changed": "Conteúdo alterado — o áudio será atualizado",
+    "unavailable": "Sem texto para leitura em voz alta",
+    "progress": "preparado {{ percent }} %",
+    "verified": "verificado {{ date }}"
   }
 }
