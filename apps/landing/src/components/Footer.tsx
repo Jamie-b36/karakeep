@@ -8,10 +8,12 @@ const footerLinks = {
     { label: "Pricing", href: "/pricing/", internal: true },
     { label: "Apps & Extensions", href: "/apps/", internal: true },
     { label: "Try Demo", href: "https://try.karakeep.com" },
-    { label: "Karakeep Cloud", href: "https://cloud.karakeep.app" },
+    { label: "Karakeep Cloud", href: "https://cloud.karakeep.com" },
     { label: "Cloud Status Page", href: "https://status.karakeep.dev" },
   ],
   Resources: [
+    { label: "Blog", href: "/blog/", internal: true },
+    { label: "Release Notes", href: "/blog/releases/", internal: true },
     { label: "Documentation", href: DOCS_LINK },
     { label: "GitHub", href: GITHUB_LINK },
     { label: "Self-hosting Guide", href: `${DOCS_LINK}/installation/docker` },

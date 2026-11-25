@@ -7,7 +7,7 @@ import { READER_DEFAULTS } from "@karakeep/shared/types/readers";
 
 import ReaderSettingsPopover from "../dashboard/preview/ReaderSettingsPopover";
 import { TooltipProvider } from "../ui/tooltip";
-import ReaderSettings from "./ReaderSettings";
+import ReadingSettings from "./ReadingSettings";
 
 const mocks = vi.hoisted(() => ({
   updateSession: vi.fn(),
@@ -103,13 +103,17 @@ describe("read-aloud highlight color settings", () => {
   });
 
   it("saves the color from the main reader settings menu", () => {
-    render(<ReaderSettings />);
-    fireEvent.click(screen.getByText("settings.info.reader_settings.title"));
+    render(
+      <TooltipProvider>
+        <ReadingSettings />
+      </TooltipProvider>,
+    );
     fireEvent.change(screen.getByLabelText(label), {
       target: { value: "#60a5fa" },
     });
-    expect(mocks.updateServerSetting).toHaveBeenCalledWith({
-      speechHighlightColor: "#60a5fa",
-    });
+    expect(mocks.updateServerSetting).toHaveBeenCalledWith(
+      { speechHighlightColor: "#60a5fa" },
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
+    );
   });
 });

@@ -124,7 +124,7 @@ async function readBodyCapped(
   const reader = response.body.getReader();
   try {
     while (true) {
-      let result: ReadableStreamReadResult<Uint8Array>;
+      let result: Awaited<ReturnType<typeof reader.read>>;
       try {
         result = await reader.read();
       } catch {
