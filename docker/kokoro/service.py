@@ -9,7 +9,9 @@ import sys
 import threading
 import traceback
 import wave
+from http.client import HTTPConnection, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
 MODEL_REVISION = "f3ff3571791e39611d31c381e3a41a3af07b4987"
 MAX_TEXT_LENGTH = 320
@@ -122,7 +124,15 @@ def main(prepare=False):
     from cache import SpeechCache
     from inference import MODEL_HASH, load_pipelines
 
-    pipelines, voice_files = load_pipelines(VOICES, MODEL_REVISION, prepare)
+    upstream_url = os.environ.get("KOKORO_COMPUTE_URL")
+    upstream = urlsplit(upstream_url) if upstream_url else None
+    if upstream and (upstream.scheme not in ("http", "https") or not upstream.hostname or upstream.username is not None or upstream.path not in ("", "/") or upstream.query or upstream.fragment):
+        raise RuntimeError("KOKORO_COMPUTE_URL must be an HTTP(S) origin")
+    upstream_token = os.environ.get("KOKORO_COMPUTE_TOKEN", "")
+    compute_only = os.environ.get("KOKORO_COMPUTE_ONLY") == "1"
+    if upstream and (compute_only or len(upstream_token) < 32):
+        raise RuntimeError("Remote compute requires a dedicated token and a caching frontend")
+    pipelines, voice_files = ({}, {}) if upstream and not prepare else load_pipelines(VOICES, MODEL_REVISION, prepare)
     if prepare:
         for name in ("af_heart", "bf_emma"):
             list(pipelines[name[0]]("This is a synthetic timing check.", voice=voice_files[name], speed=1))
@@ -132,7 +142,7 @@ def main(prepare=False):
     if len(token) < 32:
         raise RuntimeError("KOKORO_TOKEN must contain at least 32 characters")
     # Old entries may omit names when espeak was silently unavailable.
-    cache = SpeechCache(os.environ.get("KOKORO_CACHE_DIR", "/cache"), f"v3:{MODEL_HASH}:{MODEL_REVISION}")
+    cache = None if compute_only else SpeechCache(os.environ.get("KOKORO_CACHE_DIR", "/cache"), f"v3:{MODEL_HASH}:{MODEL_REVISION}")
     busy = threading.Lock()
     priority_lock = threading.Lock()
     foreground_requests = 0
@@ -175,7 +185,7 @@ def main(prepare=False):
             self.close_connection = True
             if not self.authorized():
                 return self.reply(401, {"error": "Unauthorized"})
-            if self.path not in ("/synthesize", "/cache/status"):
+            if self.path not in ("/synthesize", "/cache/status", "/cache/article"):
                 return self.reply(404, {"error": "Not found"})
             if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 return self.reply(400, {"error": "Expected JSON"})
@@ -184,14 +194,34 @@ def main(prepare=False):
                 if not 0 < size <= 48000:
                     return self.reply(413, {"error": "Invalid body length"})
                 data = json.loads(self.rfile.read(size))
-                selected_voice = voice_id(data.get("voice") if isinstance(data, dict) else None)
+                if not isinstance(data, dict):
+                    return self.reply(400, {"error": "Invalid request"})
+                article = data.get("article")
+                if "article" in data and (not isinstance(article, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", article)):
+                    return self.reply(400, {"error": "Invalid article scope"})
+                if self.path == "/cache/article":
+                    enabled = data.get("enabled")
+                    if cache is None or not isinstance(article, str) or not isinstance(enabled, bool):
+                        return self.reply(400, {"error": "Invalid article cache request"})
+                    if not busy.acquire(timeout=30):
+                        return self.reply(503, {"error": "Busy"})
+                    try:
+                        cache.set_enabled(article, enabled)
+                    except OSError:
+                        return self.reply(502, {"error": "Article cache update failed"})
+                    finally:
+                        busy.release()
+                    return self.reply(200, {"ok": True})
+                selected_voice = voice_id(data.get("voice"))
                 if self.path == "/cache/status":
+                    if cache is None:
+                        return self.reply(404, {"error": "Cache disabled"})
                     texts = data.get("texts")
                     if not isinstance(texts, list) or not 0 < len(texts) <= 24 or any(
                         not isinstance(t, str) or not t.strip() or len(t) > MAX_TEXT_LENGTH for t in texts
                     ):
                         return self.reply(400, {"error": "Invalid cache request"})
-                    return self.reply(200, {"cached": [cache.get(t, cache_voice_id(t, selected_voice)) is not None for t in texts]})
+                    return self.reply(200, {"cached": [not cache.disabled(article) and cache.get(t, cache_voice_id(t, selected_voice), article) is not None for t in texts]})
                 text = data.get("text")
                 # shortcut: cap sentence batches at 320 codepoints; benchmark the Pi before raising it.
                 if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT_LENGTH:
@@ -200,7 +230,7 @@ def main(prepare=False):
                 return self.reply(400, {"error": "Invalid request"})
             cache_voice = cache_voice_id(text, selected_voice)
             background = self.headers.get("X-Speech-Priority") == "background"
-            cached = cache.get(text, cache_voice)
+            cached = cache.get(text, cache_voice, article) if cache is not None and not cache.disabled(article) else None
             if cached is not None:
                 return self.reply(200, trim_speech(cached, text), cache_hit=True)
             with priority_lock:
@@ -217,17 +247,43 @@ def main(prepare=False):
                     acquired = busy.acquire(timeout=30)
                 if not acquired:
                     return self.reply(503, {"error": "Busy"})
-                cached = cache.get(text, cache_voice)
+                disabled = cache is not None and cache.disabled(article)
+                if background and disabled:
+                    return self.reply(409, {"error": "Article preparation disabled"})
+                cached = cache.get(text, cache_voice, article) if cache is not None and not disabled else None
                 if cached is not None:
                     return self.reply(200, trim_speech(cached, text), cache_hit=True)
-                result = synthesize(pipelines[selected_voice[0]], voice_files[selected_voice], text)
+                if upstream and upstream.hostname:
+                    connection_type = HTTPSConnection if upstream.scheme == "https" else HTTPConnection
+                    connection = connection_type(upstream.hostname, upstream.port, timeout=35)
+                    try:
+                        connection.request("POST", "/synthesize", json.dumps({"text": text, "voice": f"kokoro:{selected_voice}"}), {
+                            "Content-Type": "application/json", "Authorization": f"Bearer {upstream_token}",
+                        })
+                        with connection.getresponse() as response:
+                            if response.status != 200:
+                                raise ValueError("Remote synthesis failed")
+                            limit = 48 * 1024 * 1024
+                            body = response.read(limit + 1)
+                            if len(body) > limit:
+                                raise ValueError("Remote response too large")
+                            result = json.loads(body)
+                    finally:
+                        connection.close()
+                else:
+                    result = synthesize(pipelines[selected_voice[0]], voice_files[selected_voice], text)
+                if cache is None:
+                    return self.reply(200, result, cache_hit=False)
+                delivered = trim_speech(result, text)
+                if disabled:
+                    return self.reply(200, delivered, cache_hit=False)
                 try:
-                    cache.put(text, cache_voice, result)
+                    cache.put(text, cache_voice, result, article)
                 except OSError:
                     if background:
                         raise
                     print("Speech cache write failed; serving uncached audio", file=sys.stderr, flush=True)
-                self.reply(200, trim_speech(result, text), cache_hit=False)
+                self.reply(200, delivered, cache_hit=False)
             except (BrokenPipeError, ConnectionResetError):
                 pass
             except Exception as error:

@@ -17,12 +17,29 @@ class SpeechCache:
         self.namespace = namespace
         self.max_bytes = max_bytes
 
-    def path(self, text, voice):
-        key = json.dumps([self.namespace, voice, text], ensure_ascii=True, separators=(",", ":"))
-        return self.directory / (hashlib.sha256(key.encode()).hexdigest() + ".json.gz")
+    def article_prefix(self, article):
+        return hashlib.sha256(article.encode()).hexdigest() + "-"
 
-    def get(self, text, voice):
-        path = self.path(text, voice)
+    def disabled(self, article):
+        return article is not None and (self.directory / (self.article_prefix(article) + "disabled")).exists()
+
+    def set_enabled(self, article, enabled):
+        prefix = self.article_prefix(article)
+        marker = self.directory / (prefix + "disabled")
+        if enabled:
+            marker.unlink(missing_ok=True)
+        else:
+            marker.touch()
+            for path in self.directory.glob(prefix + "*.json.gz"):
+                path.unlink(missing_ok=True)
+
+    def path(self, text, voice, article=None):
+        key = json.dumps([self.namespace, voice, text], ensure_ascii=True, separators=(",", ":"))
+        prefix = self.article_prefix(article) if article is not None else ""
+        return self.directory / (prefix + hashlib.sha256(key.encode()).hexdigest() + ".json.gz")
+
+    def get(self, text, voice, article=None):
+        path = self.path(text, voice, article)
         try:
             with gzip.open(path, "rt", encoding="utf-8") as source:
                 result = json.load(source)
@@ -31,7 +48,7 @@ class SpeechCache:
         except (OSError, ValueError, EOFError):
             return None
 
-    def put(self, text, voice, result):
+    def put(self, text, voice, result, article=None):
         data = gzip.compress(json.dumps(result, separators=(",", ":")).encode(), compresslevel=1)
         if len(data) > self.max_bytes:
             return
@@ -53,7 +70,7 @@ class SpeechCache:
             with tempfile.NamedTemporaryFile(dir=self.directory, prefix=".speech-", delete=False) as output:
                 temporary = Path(output.name)
                 output.write(data)
-            temporary.replace(self.path(text, voice))
+            temporary.replace(self.path(text, voice, article))
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)

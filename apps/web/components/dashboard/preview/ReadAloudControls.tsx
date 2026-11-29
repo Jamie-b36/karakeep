@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ReactNode } from "react";
 import {
   AudioLines,
   Loader2,
@@ -32,11 +33,13 @@ import type { ReadAloudErrorCode } from "@/lib/read-aloud";
 interface ReadAloudControlsProps {
   readAloud: ReturnType<typeof useReadAloud>;
   enabled: boolean;
+  articleAudioAction?: ReactNode;
 }
 
 export default function ReadAloudControls({
   readAloud,
   enabled,
+  articleAudioAction,
 }: ReadAloudControlsProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -77,6 +80,11 @@ export default function ReadAloudControls({
 
   return (
     <Popover open={open} onOpenChange={handleOpenChange}>
+      {!open && (
+        <span className="sr-only" role="status">
+          {buffering ? t("preview.listen.buffering") : ""}
+        </span>
+      )}
       <PopoverTrigger asChild>
         <Button
           variant={active ? "default" : "ghost"}
@@ -262,6 +270,7 @@ export default function ReadAloudControls({
             {t("preview.listen.next_chunk")}
           </Button>
         </div>
+        {articleAudioAction}
       </PopoverContent>
     </Popover>
   );

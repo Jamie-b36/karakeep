@@ -305,6 +305,8 @@ describe("speech preparation", () => {
         CREATE TABLE tagsOnBookmarks (bookmarkId TEXT, tagId TEXT);
         CREATE TABLE rssFeedImports (bookmarkId TEXT, rssFeedId TEXT);
         CREATE TABLE rssFeeds (id TEXT, userId TEXT);
+        CREATE TABLE speechPreparations (bookmarkId TEXT, disabled INTEGER);
+        INSERT INTO speechPreparations VALUES ('rss-disabled', 1);
         INSERT INTO bookmarkTags VALUES ('daily', 'owner', 'dailyreading');
       `);
       for (let i = 0; i < 8; i++) {
@@ -325,6 +327,8 @@ describe("speech preparation", () => {
       database.exec(`
         INSERT INTO bookmarks VALUES ('rss-only', 'owner', 'link', 0, 'rss', 0);
         INSERT INTO bookmarkLinks VALUES ('rss-only', '<p>Read me</p>', NULL);
+        INSERT INTO bookmarks VALUES ('rss-disabled', 'owner', 'link', 0, 'rss', 0);
+        INSERT INTO bookmarkLinks VALUES ('rss-disabled', '<p>Read me</p>', NULL);
       `);
       const rssFilter = filters[1]!;
       const selected = database
@@ -419,7 +423,11 @@ describe("speech preparation", () => {
     const [text, voice, options] = mocks.synthesize.mock.calls[0]!;
     expect(Array.from(text).length).toBeLessThanOrEqual(320);
     expect(voice).toBe("kokoro:bf_emma");
-    expect(options).toEqual({ background: true, signal: request.abortSignal });
+    expect(options).toEqual({
+      article: "bookmark",
+      background: true,
+      signal: request.abortSignal,
+    });
     expect(mocks.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({
         bookmarkId: "bookmark",

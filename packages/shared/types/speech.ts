@@ -2,8 +2,8 @@ import { z } from "zod";
 
 // shortcut: provisional envelope; tune only after Pi latency/RSS and listening checks.
 export const KOKORO_SPEECH_MAX_CHARS = 320;
-// Bump alongside Kokoro's cache namespace so durable preparation restarts at zero.
-export const SPEECH_CACHE_VERSION = "kokoro-v3";
+// Bump when Kokoro's cache keys change so durable preparation restarts at zero.
+export const SPEECH_CACHE_VERSION = "kokoro-v4";
 // Even JSON-escaped codepoints must fit the worker's 48-KB body limit.
 export const SPEECH_CACHE_BATCH_SIZE = 24;
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FullPageSpinner } from "@/components/ui/full-page-spinner";
 import { toast } from "@/components/ui/sonner";
 import { useTranslation } from "@/lib/i18n/client";
@@ -9,7 +9,7 @@ import {
 } from "@/lib/speech-highlight";
 import { useSpeechHighlight } from "@/lib/hooks/useSpeechHighlight";
 import { useQuery } from "@tanstack/react-query";
-import { FileX } from "lucide-react";
+import { AudioLines, FileX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useQueryState } from "nuqs";
 
@@ -56,6 +56,7 @@ export default function ReaderView({
   const { t } = useTranslation();
   const api = useTRPC();
   const speechHighlightRef = useRef<HTMLElement>(null);
+  const speechJumpHintId = useId();
   const { settings } = useReaderSettings();
   useSpeechHighlight(
     speechHighlightRef,
@@ -234,6 +235,15 @@ export default function ReaderView({
             onDismiss={onDismiss}
           />
         )}
+        {onSpeechJump && (
+          <p
+            id={speechJumpHintId}
+            className="mb-4 flex items-start gap-2 font-sans text-sm text-muted-foreground print:hidden"
+          >
+            <AudioLines aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {t("preview.listen.jump_hint")}
+          </p>
+        )}
         {/* Keep article semantics while exposing the paragraph speech shortcut to keyboard users. */}
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <article
@@ -241,6 +251,12 @@ export default function ReaderView({
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={onSpeechJump ? 0 : undefined}
           aria-keyshortcuts={onSpeechJump ? "Enter" : undefined}
+          aria-describedby={onSpeechJump ? speechJumpHintId : undefined}
+          className={
+            onSpeechJump
+              ? "[&_:is(p,li,h1,h2,h3,h4,h5,h6,blockquote):hover]:bg-muted/50"
+              : undefined
+          }
           onKeyDown={(event) => {
             if (!onSpeechJump) return;
             const offset = speechOffsetFromKeyDown(event.currentTarget, event);

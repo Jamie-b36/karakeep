@@ -4,7 +4,10 @@ import { format } from "date-fns";
 import { CircleCheck, LoaderCircle, RefreshCcw } from "lucide-react";
 
 import BookmarkCard from "@/components/dashboard/bookmarks/BookmarkCard";
-import { useQuery } from "@tanstack/react-query";
+import ActionConfirmingDialog from "@/components/ui/action-confirming-dialog";
+import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/sonner";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import AudioEmptyState from "./AudioEmptyState";
 import { useTranslation } from "@/lib/i18n/client";
@@ -34,7 +37,10 @@ function AudioStatusBadge({ audio }: { audio: ZSpeechAudioStatus }) {
     },
     preparing: {
       icon: <LoaderCircle size={18} className="animate-spin text-primary" />,
-      message: t("audio.progress", { percent }),
+      message:
+        percent > 0
+          ? t("audio.progress", { percent })
+          : t("preview.listen.buffering"),
       tooltip: t("audio.preparing"),
     },
     content_changed: {
@@ -56,7 +62,9 @@ function AudioStatusBadge({ audio }: { audio: ZSpeechAudioStatus }) {
     >
       {state.icon}
       {state.message}
-      <span>{t("audio.verified", { date: verifiedDate })}</span>
+      {audio.state !== "preparing" && (
+        <span>{t("audio.verified", { date: verifiedDate })}</span>
+      )}
     </div>
   );
 }
@@ -90,13 +98,51 @@ export default function AudioList({
                 bookmark={{ ...item.bookmark, content: item.bookmark.content }}
                 className="p-4"
               />
-              <div className="px-4 pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2">
                 <AudioStatusBadge audio={item.audio} />
+                <DeleteAudioButton bookmarkId={item.bookmark.id} />
               </div>
             </div>
           ),
       )}
     </div>
+  );
+}
+
+function DeleteAudioButton({ bookmarkId }: { bookmarkId: string }) {
+  const api = useTRPC();
+  const queryClient = useQueryClient();
+  const { t } = useTranslation();
+  const remove = useMutation(
+    api.speech.remove.mutationOptions({
+      onSuccess: () => {
+        toast({ description: t("audio.deleted") });
+        void queryClient.invalidateQueries(api.speech.list.queryFilter());
+      },
+      onError: () =>
+        toast({ description: t("audio.delete_error"), variant: "destructive" }),
+    }),
+  );
+  return (
+    <ActionConfirmingDialog
+      title={t("audio.delete")}
+      description={t("audio.delete_description")}
+      actionButton={(close) => (
+        <Button
+          variant="destructive"
+          disabled={remove.isPending}
+          onClick={() =>
+            remove.mutate({ bookmarkId }, { onSuccess: () => close(false) })
+          }
+        >
+          {remove.isPending ? t("audio.deleting") : t("audio.delete")}
+        </Button>
+      )}
+    >
+      <Button variant="ghost" size="sm">
+        {t("audio.delete")}
+      </Button>
+    </ActionConfirmingDialog>
   );
 }
 

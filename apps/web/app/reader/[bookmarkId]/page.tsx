@@ -33,12 +33,13 @@ import {
 } from "@/components/ui/empty";
 import { FullPageSpinner } from "@/components/ui/full-page-spinner";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "@/components/ui/sonner";
 import { useSession } from "@/lib/auth/client";
 import { useReadAloud } from "@/lib/hooks/useReadAloud";
 import { useTranslation } from "@/lib/i18n/client";
 import { useReaderSettings } from "@/lib/readerSettings";
 import { cn } from "@/lib/utils";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   HighlighterIcon as Highlight,
@@ -92,6 +93,20 @@ export default function ReaderViewPage() {
   const isOwner = session?.user?.id === bookmark?.userId;
   const canReadAloud = isOwner && bookmark?.content.type === BookmarkTypes.LINK;
   const readAloud = useReadAloud(bookmarkId, canReadAloud);
+  const queryClient = useQueryClient();
+  const generateAudio = useMutation(
+    api.speech.generate.mutationOptions({
+      onSuccess: () => {
+        toast({ description: t("audio.queued") });
+        void queryClient.invalidateQueries(api.speech.list.queryFilter());
+      },
+      onError: () =>
+        toast({
+          description: t("audio.generate_error"),
+          variant: "destructive",
+        }),
+    }),
+  );
 
   // The reader only renders saved articles. Notes and files read best in the preview.
   const isNotLink = !!bookmark && bookmark.content.type !== BookmarkTypes.LINK;
@@ -189,7 +204,30 @@ export default function ReaderViewPage() {
               </Button>
             </IconTooltip>
 
-            <ReadAloudControls readAloud={readAloud} enabled={canReadAloud} />
+            <ReadAloudControls
+              readAloud={readAloud}
+              enabled={canReadAloud}
+              articleAudioAction={
+                canReadAloud &&
+                !bookmark.archived && (
+                  <div className="space-y-2 border-t pt-3">
+                    <p className="text-sm text-muted-foreground">
+                      {t("audio.generate_description")}
+                    </p>
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      disabled={generateAudio.isPending}
+                      onClick={() => generateAudio.mutate({ bookmarkId })}
+                    >
+                      {generateAudio.isPending
+                        ? t("audio.queueing")
+                        : t("audio.generate")}
+                    </Button>
+                  </div>
+                )
+              }
+            />
 
             <ReaderSettingsPopover variant="ghost" columnRef={columnRef} />
 

@@ -1,0 +1,1 @@
+ALTER TABLE `speechPreparations` ADD `disabled` integer DEFAULT false NOT NULL;

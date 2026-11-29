@@ -219,12 +219,14 @@ class SynthesisTests(unittest.TestCase):
             handler_class = server.call_args.args[1]
             cache = cache_class.return_value
             cache.get.return_value = raw
+            cache.disabled.return_value = False
             lock = lock_class.return_value
             lock.acquire.return_value = True
 
-            def request(text, background=False, path="/synthesize", authorized=True):
+            def request(text, background=False, path="/synthesize", authorized=True, article="bookmark"):
                 handler = handler_class.__new__(handler_class)
-                body = json.dumps({"texts" if path == "/cache/status" else "text": text, "voice": "kokoro:bf_emma"}).encode()
+                field = {"/cache/status": "texts", "/cache/article": "enabled"}.get(path, "text")
+                body = json.dumps({field: text, "voice": "kokoro:bf_emma", "article": article}).encode()
                 handler.headers = {"Authorization": "Bearer " + ("x" * 32 if authorized else "invalid"),
                                    "Content-Type": "application/json", "Content-Length": str(len(body))}
                 if background:
@@ -239,20 +241,21 @@ class SynthesisTests(unittest.TestCase):
             status, value, headers = request("Hi")
             self.assertEqual((status, headers["cache_hit"]), (200, True))
             self.assertLess(value["duration"], raw["duration"])
-            self.assertEqual(cache.get.call_args.args, ("Hi", "bf_emma"))
+            self.assertEqual(cache.get.call_args.args, ("Hi", "bf_emma", "bookmark"))
             self.assertEqual(request("Hi", background=True)[0], 200)
+            self.assertEqual(request("Hi", article="")[0], 400)
             generate.assert_not_called()
             self.assertEqual(request("a" * MAX_TEXT_LENGTH)[0], 200)
             self.assertEqual(request("😀" * MAX_TEXT_LENGTH)[0], 200)
             self.assertEqual(request("a" * (MAX_TEXT_LENGTH + 1))[0], 400)
             self.assertEqual(request("😀" * (MAX_TEXT_LENGTH + 1))[0], 400)
             request("Hi\nthere")
-            self.assertEqual(cache.get.call_args.args, ("Hi\nthere", "bf_emma:unwrapped-v1"))
+            self.assertEqual(cache.get.call_args.args, ("Hi\nthere", "bf_emma:unwrapped-v1", "bookmark"))
 
             cache.get.side_effect = [raw, None]
             self.assertEqual(request(["Hi\nthere", "[Hi]"], path="/cache/status")[:2], (200, {"cached": [True, False]}))
-            self.assertEqual(cache.get.call_args_list[-2].args, ("Hi\nthere", "bf_emma:unwrapped-v1"))
-            self.assertEqual(cache.get.call_args.args, ("[Hi]", "bf_emma:literal-v1"))
+            self.assertEqual(cache.get.call_args_list[-2].args, ("Hi\nthere", "bf_emma:unwrapped-v1", "bookmark"))
+            self.assertEqual(cache.get.call_args.args, ("[Hi]", "bf_emma:literal-v1", "bookmark"))
             generate.assert_not_called()
             cache.get.side_effect = None
             for invalid in ([], [" ", "Hi"], [None], ["a" * (MAX_TEXT_LENGTH + 1)], ["Hi"] * 25):
@@ -273,7 +276,7 @@ class SynthesisTests(unittest.TestCase):
             lock.acquire.side_effect = None
             self.assertEqual((status, headers["cache_hit"]), (200, False))
             lock.acquire.assert_called_with(timeout=30)
-            self.assertEqual(cache.put.call_args.args, ("Hi [link](target)", "bf_emma:literal-v1", raw))
+            self.assertEqual(cache.put.call_args.args, ("Hi [link](target)", "bf_emma:literal-v1", raw, "bookmark"))
             self.assertLess(value["duration"], raw["duration"])
             self.assertEqual(raw["duration"], 2.0)
             cache.get.side_effect = [None, raw]
@@ -289,6 +292,15 @@ class SynthesisTests(unittest.TestCase):
             generate.assert_called_once()
             lock.acquire.return_value = True
             self.assertEqual(request("Hi", background=True)[0], 200)
+
+            self.assertEqual(request(False, path="/cache/article", authorized=False)[0], 401)
+            self.assertEqual(request(False, path="/cache/article")[0], 200)
+            cache.set_enabled.assert_called_once_with("bookmark", False)
+            cache.disabled.return_value = True
+            cache.put.reset_mock()
+            self.assertEqual(request("Hi", background=True)[0], 409)
+            self.assertEqual(request("Hi")[0], 200)
+            cache.put.assert_not_called()
 
     def test_silent_audio_is_not_trimmed_to_an_empty_wav(self):
         def pipeline(_text, **_kwargs):

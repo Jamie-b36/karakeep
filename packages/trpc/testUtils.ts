@@ -19,6 +19,8 @@ const testQueueMocks = vi.hoisted(() => ({
   searchIndexingEnqueue: vi.fn(),
   triggerSearchReindex: vi.fn(),
   videoWorkerEnqueue: vi.fn(),
+  speechPreparationEnqueue: vi.fn(),
+  setArticleSpeechCache: vi.fn(),
 }));
 
 export function getTestQueueMocks() {
@@ -174,6 +176,8 @@ export function defaultBeforeEach(seedDB = true) {
           enqueue: testQueueMocks.videoWorkerEnqueue,
         },
         triggerSearchReindex: testQueueMocks.triggerSearchReindex,
+        enqueueSpeechPreparation: testQueueMocks.speechPreparationEnqueue,
+        setArticleSpeechCache: testQueueMocks.setArticleSpeechCache,
       };
     });
     Object.assign(context, await buildTestContext(seedDB));

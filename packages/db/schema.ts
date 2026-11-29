@@ -839,6 +839,8 @@ export const speechPreparationsTable = sqliteTable(
     userId: text("userId")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    // Explicit deletion opts this article out of automatic preparation.
+    disabled: integer("disabled", { mode: "boolean" }).notNull().default(false),
     // Content version whose canonical chunks were last checked
     contentVersion: text("contentVersion"),
     // Finish offset (Unicode codepoints) whose canonical chunks were all

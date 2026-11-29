@@ -13,7 +13,10 @@ import {
 } from "@karakeep/shared/utils/speech";
 
 import type { CustomTestContext } from "../testUtils";
-import { defaultBeforeEach } from "../testUtils";
+import { defaultBeforeEach, getTestQueueMocks } from "../testUtils";
+
+const { setArticleSpeechCache: setCache, speechPreparationEnqueue: enqueue } =
+  getTestQueueMocks();
 
 beforeEach<CustomTestContext>(defaultBeforeEach(true));
 
@@ -64,6 +67,32 @@ async function seedProgress(
 }
 
 describe("Speech Routes", () => {
+  test<CustomTestContext>("only the owner can delete and re-enable saved audio", async (ctx) => {
+    setCache.mockClear();
+    enqueue.mockClear();
+    const { bookmark, userId } = await seedArticle(ctx, 0, HTML);
+    const input = { bookmarkId: bookmark.id };
+    const owner = ctx.apiCallers[0].speech;
+    const other = ctx.apiCallers[1].speech;
+    await seedProgress(ctx, bookmark.id, userId);
+    await expect(other.remove(input)).rejects.toThrow();
+    await expect(other.generate(input)).rejects.toThrow();
+    expect(setCache).not.toHaveBeenCalled();
+    await owner.remove(input);
+    expect(setCache).toHaveBeenLastCalledWith(bookmark.id, false);
+    expect((await owner.list()).items).toEqual([]);
+    const [disabled] = await ctx.db
+      .select()
+      .from(speechPreparationsTable)
+      .where(eq(speechPreparationsTable.bookmarkId, bookmark.id));
+    expect(disabled?.disabled).toBe(true);
+    await owner.generate(input);
+    expect(setCache).toHaveBeenLastCalledWith(bookmark.id, true);
+    expect(enqueue).toHaveBeenCalledWith(bookmark.id, {
+      allowUnsaved: true,
+    });
+    expect((await owner.list()).items[0]?.audio.state).toBe("preparing");
+  });
   test<CustomTestContext>("lists ready articles with verified progress", async ({
     apiCallers,
     db,

@@ -50,7 +50,7 @@ describe("enqueueSpeechPreparation", () => {
       {
         priority: -2000,
         groupId: "owner",
-        idempotencyKey: "speech:kokoro-v3:bookmark:initial",
+        idempotencyKey: "speech:kokoro-v4:bookmark:initial",
       },
     );
     mocks.find.mockResolvedValueOnce({

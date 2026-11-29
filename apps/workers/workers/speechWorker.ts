@@ -68,6 +68,7 @@ async function saveSpeechProgress(
     })
     .onConflictDoUpdate({
       target: speechPreparationsTable.bookmarkId,
+      setWhere: eq(speechPreparationsTable.disabled, false),
       set: {
         userId,
         contentVersion: version,
@@ -82,7 +83,12 @@ async function saveSpeechProgress(
 async function clearSpeechProgress(bookmarkId: string): Promise<void> {
   await db
     .delete(speechPreparationsTable)
-    .where(eq(speechPreparationsTable.bookmarkId, bookmarkId));
+    .where(
+      and(
+        eq(speechPreparationsTable.bookmarkId, bookmarkId),
+        eq(speechPreparationsTable.disabled, false),
+      ),
+    );
 }
 
 // Per-pass read-aloud quotas, keeping each user's audio focused on their most
@@ -117,6 +123,12 @@ function dailyReadingFilter(ownerId: string) {
 
 const PAGE_SIZE = 25;
 
+const preparationEnabled = sql`not exists (
+  select 1 from ${speechPreparationsTable}
+  where ${speechPreparationsTable.bookmarkId} = ${bookmarks.id}
+    and ${speechPreparationsTable.disabled} = 1
+)`;
+
 async function recentPoolPage(
   ownerId: string,
   filter: SQL | undefined,
@@ -131,6 +143,7 @@ async function recentPoolPage(
         eq(bookmarks.userId, ownerId),
         eq(bookmarks.type, BookmarkTypes.LINK),
         eq(bookmarks.archived, false),
+        preparationEnabled,
         or(
           ne(bookmarkLinks.htmlContent, ""),
           isNotNull(bookmarkLinks.contentAssetId),
@@ -257,7 +270,7 @@ export async function runSpeechPreparation(
     return;
   job.abortSignal.throwIfAborted();
   const bookmark = await db.query.bookmarks.findFirst({
-    where: eq(bookmarks.id, job.data.bookmarkId),
+    where: and(eq(bookmarks.id, job.data.bookmarkId), preparationEnabled),
     with: { link: true },
   });
   // Unsaved daily/RSS articles are read-aloud targets too, so only archived
@@ -286,6 +299,7 @@ export async function runSpeechPreparation(
   try {
     if (!verifying) {
       await synthesizeTimedSpeech(chunk.content, PREPARED_SPEECH_VOICE, {
+        article: bookmark.id,
         background: true,
         signal: job.abortSignal,
       });
@@ -370,7 +384,7 @@ async function verifySpeechBatch(
   const cached = await getCachedSpeechChunks(
     batch.map((c) => c.content),
     PREPARED_SPEECH_VOICE,
-    { background: true, signal },
+    { article: bookmarkId, background: true, signal },
   );
   const missing = cached.findIndex((hit) => !hit);
   if (missing >= 0) return { start: batch[missing]!.range.start };

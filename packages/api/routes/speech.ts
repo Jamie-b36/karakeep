@@ -221,7 +221,11 @@ export const speechBookmarkRoutes = new Hono()
       Buffer.from(chunk.content, "utf8").toString("base64url"),
     );
     if (voice.startsWith("kokoro:")) {
-      return c.json(await synthesizeTimedSpeech(chunk.content, voice));
+      return c.json(
+        await synthesizeTimedSpeech(chunk.content, voice, {
+          article: bookmarkId,
+        }),
+      );
     }
     const { audio, timed } = await synthesizeAlignedSpeech(
       chunk.content,

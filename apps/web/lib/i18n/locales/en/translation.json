@@ -1490,6 +1490,7 @@
     },
     "listen": {
       "title": "Listen",
+      "jump_hint": "Click or tap a paragraph to listen from there. Audio is generated if needed.",
       "voice": "Voice",
       "speed": "Speed",
       "play": "Play",
@@ -1832,6 +1833,16 @@
     "manage_feeds": "Manage feeds"
   },
   "audio": {
+    "generate": "Generate audio",
+    "generate_description": "Prepare the full article with Emma and save it for later in your Audio library.",
+    "queueing": "Queuing audio…",
+    "queued": "Audio queued. Check the Audio library for progress.",
+    "generate_error": "Could not queue audio. Try again.",
+    "delete": "Delete saved audio",
+    "delete_description": "This frees the saved audio and stops automatic preparation for this article. You can still listen on demand.",
+    "deleting": "Deleting audio…",
+    "deleted": "Saved audio deleted.",
+    "delete_error": "Could not delete saved audio. Try again.",
     "ready": "Audio ready",
     "preparing": "Preparing audio",
     "content_changed": "Content changed — audio will be updated",

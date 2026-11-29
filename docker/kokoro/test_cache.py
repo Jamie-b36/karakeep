@@ -28,6 +28,25 @@ class CacheTests(unittest.TestCase):
             self.assertFalse(list(Path(directory).glob(".speech-*")))
             self.assertEqual(cache.path("Hello 😀", "bf_emma").stat().st_mode & 0o077, 0)
 
+    def test_identical_chunks_are_isolated_by_article(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = SpeechCache(directory, "test")
+            audio = {"audio": "sample"}
+            cache.put("Hello", "emma", audio, "article-a")
+            self.assertEqual(cache.get("Hello", "emma", "article-a"), audio)
+            self.assertIsNone(cache.get("Hello", "emma", "article-b"))
+            self.assertIsNone(cache.get("Hello", "emma"))
+            cache.put("Hello", "emma", audio, "article-b")
+            cache.put("Another voice", "other", audio, "article-a")
+            cache.set_enabled("article-a", False)
+            reopened = SpeechCache(directory, "test")
+            self.assertTrue(reopened.disabled("article-a"))
+            self.assertIsNone(reopened.get("Hello", "emma", "article-a"))
+            self.assertIsNone(reopened.get("Another voice", "other", "article-a"))
+            self.assertEqual(reopened.get("Hello", "emma", "article-b"), audio)
+            reopened.set_enabled("article-a", True)
+            self.assertFalse(reopened.disabled("article-a"))
+
     def test_corrupt_file_is_a_cache_miss(self):
         with tempfile.TemporaryDirectory() as directory:
             cache = SpeechCache(directory, "v1")

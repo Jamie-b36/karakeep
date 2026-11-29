@@ -123,7 +123,7 @@ function buildBookmarkApp(ctx: Context) {
 
 function speechVersionFor(text: string): string {
   return `sha256:${createHash("sha256")
-    .update("speech-sentences-v1:kokoro-v3")
+    .update("speech-sentences-v1:kokoro-v4")
     .update("\0")
     .update(text)
     .digest("hex")}`;
@@ -336,6 +336,7 @@ describe("POST /bookmarks/:bookmarkId/speech", () => {
     expect(synthesizeTimedSpeechMock).toHaveBeenCalledWith(
       "Hello world.",
       "kokoro:af_heart",
+      { article: "bm1" },
     );
   });
   it("rejects unauthenticated requests without synthesis", async () => {

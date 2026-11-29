@@ -708,6 +708,13 @@
       "when": 1794141285242,
       "tag": "0100_assets_highlights_pagination_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "6",
+      "when": 1795911239168,
+      "tag": "0101_speech_preparation_disabled",
+      "breakpoints": true
     }
   ]
 }

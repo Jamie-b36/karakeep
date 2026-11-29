@@ -1,3 +1,4 @@
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -14,6 +15,11 @@ import {
   readableSpeechText,
   speechContentVersion,
 } from "@karakeep/shared/utils/speech";
+
+import {
+  enqueueSpeechPreparation,
+  setArticleSpeechCache,
+} from "@karakeep/shared-server";
 
 import type { AuthedContext } from "../index";
 import { createScopedAuthedProcedure, router } from "../index";
@@ -45,7 +51,65 @@ export const zSpeechListResponseSchema = z.object({
 });
 export type ZSpeechListResponse = z.infer<typeof zSpeechListResponseSchema>;
 
+const audioInput = z.object({ bookmarkId: z.string() });
+
 export const speechAppRouter = router({
+  generate: speechProcedure
+    .input(audioInput)
+    .mutation(async ({ ctx, input }) => {
+      const bookmark = await Bookmark.fromId(ctx, input.bookmarkId, true);
+      bookmark.ensureOwnership();
+      const { archived, content } = bookmark.asZBookmark();
+      const text =
+        content.type === BookmarkTypes.LINK &&
+        readableSpeechText(content.htmlContent ?? "");
+      if (!text || archived)
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "This article cannot be prepared for listening.",
+        });
+      await setArticleSpeechCache(bookmark.id, true);
+      const progress = {
+        disabled: false,
+        contentVersion: speechContentVersion(text),
+        verifiedThrough: 0,
+        totalCodepoints: Array.from(text).length,
+        updatedAt: new Date(),
+      };
+      await ctx.db
+        .insert(speechPreparationsTable)
+        .values({ bookmarkId: bookmark.id, userId: ctx.user.id, ...progress })
+        .onConflictDoUpdate({
+          target: speechPreparationsTable.bookmarkId,
+          set: progress,
+        });
+      await enqueueSpeechPreparation(bookmark.id, { allowUnsaved: true });
+    }),
+  remove: speechProcedure.input(audioInput).mutation(async ({ ctx, input }) => {
+    const bookmark = await Bookmark.fromId(ctx, input.bookmarkId, false);
+    bookmark.ensureOwnership();
+    if (bookmark.asZBookmark().content.type !== BookmarkTypes.LINK) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "This bookmark is not an article.",
+      });
+    }
+    await setArticleSpeechCache(bookmark.id, false);
+    const progress = {
+      disabled: true,
+      contentVersion: null,
+      verifiedThrough: 0,
+      totalCodepoints: null,
+      updatedAt: new Date(),
+    };
+    await ctx.db
+      .insert(speechPreparationsTable)
+      .values({ bookmarkId: bookmark.id, userId: ctx.user.id, ...progress })
+      .onConflictDoUpdate({
+        target: speechPreparationsTable.bookmarkId,
+        set: progress,
+      });
+  }),
   // Articles with read-aloud preparation progress and whether their canonical
   // audio chunks were all found in the cache at the last verification.
   list: speechProcedure
@@ -74,7 +138,12 @@ export const speechAppRouter = router({
           bookmarkLinks,
           eq(bookmarkLinks.id, speechPreparationsTable.bookmarkId),
         )
-        .where(eq(speechPreparationsTable.userId, ctx.user.id))
+        .where(
+          and(
+            eq(speechPreparationsTable.userId, ctx.user.id),
+            eq(speechPreparationsTable.disabled, false),
+          ),
+        )
         .orderBy(desc(speechPreparationsTable.updatedAt))
         .limit(MAX_SPEECH_TRACKED_ARTICLES);
 

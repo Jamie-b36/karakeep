@@ -58,6 +58,7 @@ const MAX_TIMED_AUDIO_BASE64 = 45_000_000;
 
 type WorkerKind = "speech" | "kokoro" | "align";
 interface SpeechRequestOptions {
+  article?: string;
   background?: boolean;
   signal?: AbortSignal;
 }
@@ -291,6 +292,15 @@ async function getWorkerVoices(kokoro: boolean): Promise<SpeechVoice[]> {
   return voices;
 }
 
+export async function setArticleSpeechCache(article: string, enabled: boolean) {
+  const response = await workerRequest(
+    "/cache/article",
+    { article, enabled },
+    "kokoro",
+  );
+  await response.body?.cancel();
+}
+
 export async function getCachedSpeechChunks(
   texts: string[],
   voice: string,
@@ -309,7 +319,7 @@ export async function getCachedSpeechChunks(
     throw new SpeechInvalidInputError("Invalid speech cache request.");
   const response = await workerRequest(
     "/cache/status",
-    { texts, voice },
+    { texts, voice, article: options.article },
     "kokoro",
     options,
   );
@@ -345,7 +355,7 @@ export async function synthesizeTimedSpeech(
   }
   const response = await workerRequest(
     "/synthesize",
-    { text, voice },
+    { text, voice, article: options.article },
     "kokoro",
     options,
   );
